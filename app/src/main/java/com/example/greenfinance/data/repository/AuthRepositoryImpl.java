@@ -53,7 +53,7 @@ public class AuthRepositoryImpl implements AuthRepository {
                         currentUser.setAvatarPath(loginResponse.getAvatarPath());
                         isLoggedIn = true;
                         
-                        // 如果选择了"记住我"，保存凭据和token
+                        // 每次登录并且选择了记住我时，都更新凭据和token
                         if (rememberMe) {
                             SecurePreferences.saveCredentials(username, password, loginResponse.getToken(), true);
                         }
@@ -144,7 +144,7 @@ public class AuthRepositoryImpl implements AuthRepository {
     
     @Override
     public boolean isTokenValid() {
-        // 检查token是否过期
+        // 检查token是否过期（7天内有效）
         return !SecurePreferences.isTokenExpired();
     }
     
@@ -155,11 +155,10 @@ public class AuthRepositoryImpl implements AuthRepository {
     
     @Override
     public AuthResult getSavedCredentials() {
-        // 检查是否有保存的凭据且未过期
+        // 检查是否有保存的凭据且未过期（7天内有效）
         if (SecurePreferences.isRememberMe() && !SecurePreferences.isCredentialsExpired()) {
             String username = SecurePreferences.getUsername();
-            String password = SecurePreferences.getPassword();
-            if (username != null && password != null) {
+            if (username != null) {
                 // 创建一个临时用户对象
                 User user = new User(0, username);
                 return new AuthResult(true, "使用保存的凭据", user);

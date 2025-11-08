@@ -24,8 +24,7 @@ public class SecurePreferences {
     private static final String KEY_TOKEN = "token";
     private static final String KEY_LOGIN_TIME = "login_time";
     private static final String KEY_REMEMBER_ME = "remember_me";
-    //7 * 24 * 60 * 60 * 1000L
-    private static final Long KEY_EXPIRED_TIME = 7 * 24 * 60 * 60 * 1000L; // 7天过期时间;
+    private static final long TOKEN_EXPIRED_TIME = 7 * 24 * 60 * 60 * 1000L; // Token和凭据7天过期时间
     
     private static SharedPreferences sharedPreferences;
     // 添加获取应用上下文的方法
@@ -97,13 +96,13 @@ public class SecurePreferences {
     public static boolean isTokenExpired() {
         long loginTime = getLoginTime();
         // Token 7天过期
-        return System.currentTimeMillis() - loginTime > KEY_EXPIRED_TIME;
+        return System.currentTimeMillis() - loginTime > TOKEN_EXPIRED_TIME;
     }
     
     public static boolean isCredentialsExpired() {
         long loginTime = getLoginTime();
         // 凭据7天过期
-        return System.currentTimeMillis() - loginTime > KEY_EXPIRED_TIME;
+        return System.currentTimeMillis() - loginTime > TOKEN_EXPIRED_TIME;
     }
     
     public static void clearCredentials() {

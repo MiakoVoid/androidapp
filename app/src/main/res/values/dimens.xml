@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 登录注册界面尺寸 -->
+    <dimen name="auth_card_margin">16dp</dimen>
+    <dimen name="auth_card_corner_radius">16dp</dimen>
+    <dimen name="auth_card_elevation">4dp</dimen>
+    <dimen name="auth_card_vertical_bias">0.4</dimen>
+    <dimen name="auth_card_padding">24dp</dimen>
+    <dimen name="auth_logo_size">64dp</dimen>
+    <dimen name="auth_logo_margin_bottom">16dp</dimen>
+    <dimen name="auth_title_text_size">24sp</dimen>
+    <dimen name="auth_title_margin_bottom">24dp</dimen>
+    <dimen name="auth_input_margin_bottom">16dp</dimen>
+    <dimen name="auth_button_height">56dp</dimen>
+    <dimen name="auth_button_text_size">16sp</dimen>
+    <dimen name="auth_button_corner_radius">8dp</dimen>
+    <dimen name="auth_link_text_size">14sp</dimen>
+    <dimen name="auth_link_padding">8dp</dimen>
+    
+    <!-- 财务概览卡片尺寸 -->
+    <dimen name="financial_card_height">190dp</dimen>
+    <dimen name="financial_item_height">80dp</dimen>
+    <dimen name="financial_card_padding">16dp</dimen>
+    
+    <!-- 预算进度条尺寸 -->
+    <dimen name="budget_progress_height">10dp</dimen>
+    <dimen name="budget_card_padding">10dp</dimen>
+    
+    <!-- 字体大小 -->
+    <dimen name="financial_title_text">14sp</dimen>
+    <dimen name="financial_amount_text">12sp</dimen>
+    <dimen name="budget_title_text">14sp</dimen>
+    <dimen name="budget_usage_text">12sp</dimen>
+    
+    <!-- FAB选项菜单 -->
+    <dimen name="fab_options_bottom_margin">100dp</dimen>
+    
+    <!-- 添加账单页面尺寸 -->
+    <dimen name="add_bill_top_card_margin">16dp</dimen>
+    <dimen name="add_bill_top_card_corner_radius">16dp</dimen>
+    <dimen name="add_bill_category_height">0dp</dimen>
+    <dimen name="add_bill_center_margin_horizontal">16dp</dimen>
+    <dimen name="add_bill_center_margin_vertical">12dp</dimen>
+    <dimen name="add_bill_remark_card_height">56dp</dimen>
+    <dimen name="add_bill_bottom_card_height">60dp</dimen>
+    <dimen name="add_bill_bottom_card_margin_bottom">16dp</dimen>
+    <dimen name="add_bill_number_button_margin">4dp</dimen>
+</resources>

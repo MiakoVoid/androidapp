@@ -13,8 +13,8 @@ import androidx.annotation.NonNull;
 public class SwipeGestureDetector extends GestureDetector.SimpleOnGestureListener {
     private static final String TAG = "SwipeGestureDetector";
     // 降低阈值以提高检测灵敏度
-    private static final int SWIPE_THRESHOLD = 20;
-    private static final int SWIPE_VELOCITY_THRESHOLD = 20;
+    private static final int SWIPE_THRESHOLD = 10;
+    private static final int SWIPE_VELOCITY_THRESHOLD = 10;
     
     public interface OnSwipeListener {
         void onSwipeLeft();

@@ -22,6 +22,7 @@ public class LoginActivity extends AppCompatActivity {
 
     private ActivityLoginBinding binding;
     private AuthViewModel authViewModel;
+    private boolean isTokenExpired = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -42,72 +43,83 @@ public class LoginActivity extends AppCompatActivity {
         // 初始化ViewModel
         authViewModel = new ViewModelProvider(this).get(AuthViewModel.class);
 
-        // 检查是否可以自动登录
-        checkAutoLogin();
+        // 检查是否是因token过期而跳转过来的
+        checkTokenExpired();
+
+        // 检查是否可以自动登录或填充凭据
+        checkSavedCredentials();
         
         // 设置点击事件
         setupClickListeners();
     }
 
-    private void checkAutoLogin() {
-        try {
-            // 检查token是否有效
-            if (authViewModel.isTokenValid()) {
-                // Token有效，直接跳转到主页
-                goToMainActivity();
-                return;
-            }
-            
-            // 检查是否有保存的凭据
-            AuthResult savedCredentials = authViewModel.getSavedCredentials();
-            if (savedCredentials != null && savedCredentials.isSuccess()) {
-                // 使用保存的凭据自动登录
-                String username = savedCredentials.getUser().getUsername();
-                String password = SecurePreferences.getPassword();
-                if (password != null) {
-                    autoLogin(username, password);
-                }
-            }
-        } catch (Exception e) {
-            Log.e(TAG, "Error during auto login check", e);
+    private void checkTokenExpired() {
+        // 检查是否因为token过期而跳转到登录页面
+        Intent intent = getIntent();
+        if (intent != null && intent.getBooleanExtra("expired", false)) {
+            isTokenExpired = true;
+            Toast.makeText(this, "登录状态已过期，请重新登录", Toast.LENGTH_LONG).show();
         }
     }
 
-    private void autoLogin(String username, String password) {
+    private void checkSavedCredentials() {
         try {
-            // 显示自动登录进度
-            binding.loginButton.setText("自动登录中...");
-            binding.loginButton.setEnabled(false);
+            // 检查token是否有效（7天内）
+            if (authViewModel.isTokenValid()) {
+                // Token有效，检查是否有保存的凭据可以自动登录
+                String username = SecurePreferences.getUsername();
+                String password = SecurePreferences.getPassword();
+                
+                // 直接跳转到主页，同时在后台刷新token
+                goToMainActivity();
+                
+                // 在后台执行登录操作以刷新token
+                if (username != null && password != null && !SecurePreferences.isCredentialsExpired()) {
+                    refreshCredentialsInBackground(username, password);
+                }
+                return;
+            }
+            
+            // Token无效或过期，检查是否有保存的凭据（记住我）
+            if (SecurePreferences.isRememberMe()) {
+                String username = SecurePreferences.getUsername();
+                String password = SecurePreferences.getPassword();
+                
+                // 填充保存的用户名（始终填充）
+                if (username != null) {
+                    binding.usernameInput.setText(username);
+                }
+                
+                // 如果凭据未过期（7天内），填充密码
+                if (password != null && !SecurePreferences.isCredentialsExpired()) {
+                    binding.passwordInput.setText(password);
+                    binding.rememberMeCheckbox.setChecked(true);
+                }
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error during saved credentials check", e);
+        }
+    }
 
-            // 调用ViewModel进行自动登录
+    private void refreshCredentialsInBackground(String username, String password) {
+        try {
+            // 在后台调用ViewModel进行登录以刷新token，不显示任何UI反馈
             androidx.lifecycle.LiveData<AuthResult> loginResult = 
                 authViewModel.login(username, password, true);
             
             loginResult.observe(this, result -> {
                 try {
-                    binding.loginButton.setText("登录");
-                    binding.loginButton.setEnabled(true);
-
                     if (result.isSuccess()) {
-                        // 自动登录成功，跳转到主页
-                        Toast.makeText(LoginActivity.this, "自动登录成功", Toast.LENGTH_SHORT).show();
-                        goToMainActivity();
+                        Log.d(TAG, "Background credentials refresh successful");
                     } else {
-                        // 自动登录失败，显示错误信息
-                        Toast.makeText(LoginActivity.this, result.getMessage(), Toast.LENGTH_SHORT).show();
+                        Log.d(TAG, "Background credentials refresh failed: " + result.getMessage());
                     }
                 } catch (Exception e) {
-                    Log.e(TAG, "Error handling auto login result", e);
-                    binding.loginButton.setText("登录");
-                    binding.loginButton.setEnabled(true);
-                    Toast.makeText(LoginActivity.this, "自动登录处理失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    Log.e(TAG, "Error handling background credentials refresh result", e);
                 }
             });
         } catch (Exception e) {
-            Log.e(TAG, "Error initiating auto login", e);
-            binding.loginButton.setText("登录");
-            binding.loginButton.setEnabled(true);
-            Toast.makeText(this, "自动登录启动失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            Log.e(TAG, "Error initiating background credentials refresh", e);
         }
     }
 
@@ -167,12 +179,22 @@ public class LoginActivity extends AppCompatActivity {
                         goToMainActivity();
                     } else {
                         // 登录失败，显示错误信息
+                        // 如果之前有token过期提示，再次显示
+                        if (isTokenExpired) {
+                            Toast.makeText(LoginActivity.this, "登录状态已过期，请重新登录", Toast.LENGTH_LONG).show();
+                            isTokenExpired = false; // 重置标记
+                        }
                         Toast.makeText(LoginActivity.this, result.getMessage(), Toast.LENGTH_SHORT).show();
                     }
                 } catch (Exception e) {
                     Log.e(TAG, "Error handling login result", e);
                     binding.loginButton.setText("登录");
                     binding.loginButton.setEnabled(true);
+                    // 如果之前有token过期提示，再次显示
+                    if (isTokenExpired) {
+                        Toast.makeText(LoginActivity.this, "登录状态已过期，请重新登录", Toast.LENGTH_LONG).show();
+                        isTokenExpired = false; // 重置标记
+                    }
                     Toast.makeText(LoginActivity.this, "登录结果处理失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
                 }
             });
@@ -180,6 +202,11 @@ public class LoginActivity extends AppCompatActivity {
             Log.e(TAG, "Error attempting login", e);
             binding.loginButton.setText("登录");
             binding.loginButton.setEnabled(true);
+            // 如果之前有token过期提示，再次显示
+            if (isTokenExpired) {
+                Toast.makeText(this, "登录状态已过期，请重新登录", Toast.LENGTH_LONG).show();
+                isTokenExpired = false; // 重置标记
+            }
             Toast.makeText(this, "登录处理失败: " + e.getMessage(), Toast.LENGTH_SHORT).show();
         }
     }

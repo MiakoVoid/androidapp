@@ -1,10 +1,12 @@
 package com.example.greenfinance.data.remote.api;
 
+import android.content.Intent;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
 
 import com.example.greenfinance.common.util.SecurePreferences;
+import com.example.greenfinance.presentation.auth.view.LoginActivity;
 
 import java.io.IOException;
 
@@ -20,8 +22,8 @@ import retrofit2.converter.gson.GsonConverterFactory;
  * API客户端配置类
  */
 public class ApiClient {
-    private static final String BASE_URL = "http://192.168.0.102:8080/api/";
-//    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
+//    private static final String BASE_URL = "http://192.168.0.102:8080/api/";
+    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
     private static final String TAG = "ApiClient";
     private static Retrofit retrofit = null;
 
@@ -50,7 +52,24 @@ public class ApiClient {
                     }
                     
                     Request newRequest = requestBuilder.build();
-                    return chain.proceed(newRequest);
+                    Response response = chain.proceed(newRequest);
+                    
+                    // 检查401响应（未授权）
+                    if (response.code() == 401) {
+                        Log.d(TAG, "Received 401 Unauthorized response");
+                        // 清除过期的凭据
+                        SecurePreferences.clearCredentials();
+                        
+                        // 如果有上下文，发送广播或启动登录Activity
+                        if (SecurePreferences.getAppContext() != null) {
+                            Intent intent = new Intent(SecurePreferences.getAppContext(), LoginActivity.class);
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            intent.putExtra("expired", true);
+                            SecurePreferences.getAppContext().startActivity(intent);
+                        }
+                    }
+                    
+                    return response;
                 }
             };
 
@@ -84,5 +103,13 @@ public class ApiClient {
      */
     public static CategoryService getCategoryService() {
         return getClient().create(CategoryService.class);
+    }
+
+    /**
+     * 获取账单服务接口
+     * @return BillService实例
+     */
+    public static BillService getBillService() {
+        return getClient().create(BillService.class);
     }
 }

@@ -19,27 +19,27 @@
             android:id="@+id/login_card"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_margin="16dp"
+            android:layout_margin="@dimen/auth_card_margin"
             app:cardBackgroundColor="@color/surface_color"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="4dp"
+            app:cardCornerRadius="@dimen/auth_card_corner_radius"
+            app:cardElevation="@dimen/auth_card_elevation"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintVertical_bias="0.4">
+            app:layout_constraintVertical_bias="@dimen/auth_card_vertical_bias">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:padding="24dp">
+                android:padding="@dimen/auth_card_padding">
 
                 <!-- Logo和标题 -->
                 <ImageView
                     android:id="@+id/app_logo"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
+                    android:layout_width="@dimen/auth_logo_size"
+                    android:layout_height="@dimen/auth_logo_size"
                     android:layout_gravity="center"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="@dimen/auth_logo_margin_bottom"
                     android:contentDescription="@string/app_name"
                     android:src="@drawable/ic_logo" />
 
@@ -48,10 +48,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
-                    android:layout_marginBottom="24dp"
+                    android:layout_marginBottom="@dimen/auth_title_margin_bottom"
                     android:text="@string/app_name"
                     android:textColor="@color/primary_color"
-                    android:textSize="24sp"
+                    android:textSize="@dimen/auth_title_text_size"
                     android:textStyle="bold" />
 
                 <!-- 用户名输入 -->
@@ -59,7 +59,7 @@
                     android:id="@+id/username_input_layout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="@dimen/auth_input_margin_bottom"
                     android:hint="@string/username_hint"
                     app:startIconDrawable="@drawable/ic_person">
 
@@ -76,7 +76,7 @@
                     android:id="@+id/password_input_layout"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="@dimen/auth_input_margin_bottom"
                     android:hint="@string/password_hint"
                     app:endIconMode="password_toggle"
                     app:startIconDrawable="@drawable/ic_lock">
@@ -94,7 +94,7 @@
                     android:id="@+id/remember_me_checkbox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginBottom="@dimen/auth_input_margin_bottom"
                     android:text="@string/remember_me"
                     android:textColor="@color/text_secondary" />
 
@@ -102,11 +102,11 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/login_button"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:layout_marginBottom="16dp"
+                    android:layout_height="@dimen/auth_button_height"
+                    android:layout_marginBottom="@dimen/auth_input_margin_bottom"
                     android:text="@string/login_button_text"
-                    android:textSize="16sp"
-                    app:cornerRadius="8dp" />
+                    android:textSize="@dimen/auth_button_text_size"
+                    app:cornerRadius="@dimen/auth_button_corner_radius" />
 
                 <!-- 注册链接 -->
                 <TextView
@@ -115,10 +115,10 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="center"
                     android:background="?attr/selectableItemBackground"
-                    android:padding="8dp"
+                    android:padding="@dimen/auth_link_padding"
                     android:text="@string/no_account_text"
                     android:textColor="@color/primary_color"
-                    android:textSize="14sp" />
+                    android:textSize="@dimen/auth_link_text_size" />
 
             </LinearLayout>
 

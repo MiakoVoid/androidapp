@@ -101,6 +101,7 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
 
             Log.d(TAG, "Token: " + token + ", Expired: " + isTokenExpired);
 
+            // Token有效则认为已登录
             return token != null && !isTokenExpired;
         } catch (Exception e) {
             Log.e(TAG, "Error checking user login status", e);

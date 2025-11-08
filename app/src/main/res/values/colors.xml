@@ -83,5 +83,8 @@
     
     <!-- 选中分类背景色 -->
     <color name="selected_category_background">#E8F0EC</color>
+    
+    <!-- 选中分类文字色 -->
+    <color name="selected_category_text">#5A826D</color>
 
 </resources>

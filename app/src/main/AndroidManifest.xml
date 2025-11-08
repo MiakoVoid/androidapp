@@ -44,6 +44,10 @@
             android:name=".presentation.bill.view.ManualBillingActivity"
             android:exported="false"
             android:theme="@style/Theme.GreenFinance" />
+        <activity
+            android:name=".presentation.category.CategorySelectionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance" />
     </application>
 
 </manifest>

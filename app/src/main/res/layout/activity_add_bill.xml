@@ -10,17 +10,18 @@
     <!-- 顶部导航与分类容器一体化设计 -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="16dp"
-        app:cardCornerRadius="16dp"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="@dimen/add_bill_top_card_margin"
+        android:layout_marginTop="@dimen/add_bill_top_card_margin"
+        app:cardCornerRadius="@dimen/add_bill_top_card_corner_radius"
         app:cardElevation="4dp"
       >
 
         <!-- 顶部导航栏 -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:background="@color/white"
             android:orientation="vertical">
 
@@ -64,29 +65,40 @@
                     android:textStyle="bold"
                     app:drawableBottomCompat="@drawable/selector_tab_indicator" />
 
-                <TextView
-                    android:id="@+id/tv_update"
-                    android:layout_width="wrap_content"
-                    android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:gravity="center"
-                    android:paddingHorizontal="12dp"
-                    android:text="编辑"
-                    android:textColor="@color/text_primary"
-                    android:textSize="16sp" />
-
             </LinearLayout>
 
             <!-- 动态分类容器（扩大高度并优化滑动体验） -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_categories"
                 android:layout_width="match_parent"
-                android:layout_height="343dp"
+                android:layout_height="wrap_content"
                 android:clipToPadding="false"
                 android:paddingHorizontal="16dp"
                 android:paddingVertical="12dp"
                 tools:listitem="@layout/item_category" />
+            
+            <!-- 行级子分类容器（每行主分类共享） -->
+            <FrameLayout
+                android:id="@+id/sub_category_container"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:visibility="gone">
+                
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:background="@color/border_color" />
+                
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_sub_categories"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:clipToPadding="false"
+                    android:paddingHorizontal="16dp"
+                    android:paddingVertical="12dp"
+                    tools:listitem="@layout/item_category" />
+            </FrameLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -95,14 +107,14 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginBottom="12dp">
+        android:layout_marginHorizontal="@dimen/add_bill_center_margin_horizontal"
+        android:layout_marginTop="@dimen/add_bill_center_margin_vertical"
+        android:layout_marginBottom="@dimen/add_bill_center_margin_vertical">
 
         <!-- 备注输入区+侧边金额 -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="@dimen/add_bill_remark_card_height"
             android:layout_marginTop="8dp"
             app:cardCornerRadius="8dp"
             app:cardElevation="2dp"
@@ -266,17 +278,17 @@
     <!-- 数字输入器区（固定底部，大小固定） -->
     <com.google.android.material.card.MaterialCardView
         android:layout_width="match_parent"
-        android:layout_height="340dp"
-        android:layout_marginHorizontal="16dp"
-        android:layout_marginBottom="16dp"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/add_bill_top_card_margin"
+        android:layout_marginBottom="@dimen/add_bill_bottom_card_margin_bottom"
         android:layout_gravity="bottom"
-        app:cardCornerRadius="16dp"
+        app:cardCornerRadius="@dimen/add_bill_top_card_corner_radius"
         app:cardElevation="3dp"
         app:cardBackgroundColor="@color/white">
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="340dp"
+            android:layout_height="wrap_content"
             android:background="@color/white"
             android:orientation="vertical"
             android:padding="12dp">
@@ -284,8 +296,7 @@
             <!-- 第一行数字键 -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="@dimen/add_bill_bottom_card_height"
                 android:orientation="horizontal">
 
                 <Button
@@ -293,7 +304,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="1"
                     android:textSize="24sp" />
@@ -303,7 +314,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="2"
                     android:textSize="24sp" />
@@ -313,7 +324,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="3"
                     android:textSize="24sp" />
@@ -323,7 +334,7 @@
                     style="@style/NumberSpecialButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:contentDescription="删除"
                     android:scaleType="center"
@@ -334,8 +345,7 @@
             <!-- 第二行数字键 -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="@dimen/add_bill_bottom_card_height"
                 android:orientation="horizontal">
 
                 <Button
@@ -343,7 +353,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="4"
                     android:textSize="24sp" />
@@ -353,7 +363,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="5"
                     android:textSize="24sp" />
@@ -363,7 +373,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="6"
                     android:textSize="24sp" />
@@ -373,7 +383,7 @@
                     style="@style/NumberOperatorButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="-"
                     android:textSize="24sp" />
@@ -382,8 +392,7 @@
             <!-- 第三行数字键 -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="@dimen/add_bill_bottom_card_height"
                 android:orientation="horizontal">
 
                 <Button
@@ -391,7 +400,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="7"
                     android:textSize="24sp" />
@@ -401,7 +410,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="8"
                     android:textSize="24sp" />
@@ -411,7 +420,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="9"
                     android:textSize="24sp" />
@@ -421,7 +430,7 @@
                     style="@style/NumberOperatorButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="+"
                     android:textSize="24sp" />
@@ -430,8 +439,7 @@
             <!-- 第四行数字键 -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="0dp"
-                android:layout_weight="1"
+                android:layout_height="@dimen/add_bill_bottom_card_height"
                 android:orientation="horizontal">
 
                 <Button
@@ -439,7 +447,7 @@
                     style="@style/NumberSpecialButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="再记"
                     android:textSize="16sp" />
@@ -449,7 +457,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="0"
                     android:textSize="24sp" />
@@ -459,7 +467,7 @@
                     style="@style/NumberButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="."
                     android:textSize="24sp" />
@@ -469,7 +477,7 @@
                     style="@style/NumberOperatorButtonStyle"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_margin="4dp"
+                    android:layout_margin="@dimen/add_bill_number_button_margin"
                     android:layout_weight="1"
                     android:text="保存"
                     android:textSize="16sp" />

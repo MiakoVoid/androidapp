@@ -16,6 +16,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.remote.response.BillListResponse;
+import com.example.greenfinance.data.repository.BillRepositoryImpl;
 import com.example.greenfinance.databinding.FragmentHomeBinding;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.example.greenfinance.presentation.home.adapter.HomeAdapter;
@@ -33,10 +36,12 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
     private FragmentHomeBinding binding;
     private HomeViewModel viewModel;
     private HomeAdapter homeAdapter;
+    private BillRepositoryImpl billRepository;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        billRepository = BillRepositoryImpl.getInstance();
     }
 
     @Nullable
@@ -78,6 +83,15 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
 
         // 设置监听器
         setupListeners();
+        
+        // 观察头部数据变化
+        observeHeaderData();
+        
+        // 观察是否有账单数据
+        observeHasBills();
+        
+        // 加载真实账单数据
+        loadRealBillData();
     }
 
     private boolean isUserLoggedIn() {
@@ -108,20 +122,129 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
         binding.rvHomeContent.setAdapter(homeAdapter);
         binding.rvHomeContent.setLayoutManager(new LinearLayoutManager(requireContext()));
         
-        // 设置头部数据
-        HomeAdapter.HeaderData headerData = new HomeAdapter.HeaderData(
-                "¥25.50", 
-                "¥125.00", 
-                "¥800.00", 
-                30, 
-                requireContext().getColor(com.example.greenfinance.R.color.budget_sufficient),
-                "预算: ¥300.00/¥1000.00"
-        );
-        homeAdapter.setHeaderData(headerData);
-
         // 添加示例账单数据
         List<Bill> sampleBills = createSampleBills();
         homeAdapter.setBills(sampleBills);
+    }
+    
+    /**
+     * 观察头部数据变化
+     */
+    private void observeHeaderData() {
+        // 观察今日支出
+        if (viewModel.getTodayExpense() != null) {
+            viewModel.getTodayExpense().observe(getViewLifecycleOwner(), todayExpense -> {
+                if (todayExpense != null) {
+                    updateHeaderData();
+                }
+            });
+        }
+        
+        // 观察本月支出
+        if (viewModel.getMonthExpense() != null) {
+            viewModel.getMonthExpense().observe(getViewLifecycleOwner(), monthExpense -> {
+                if (monthExpense != null) {
+                    updateHeaderData();
+                }
+            });
+        }
+        
+        // 观察本月收入
+        if (viewModel.getMonthIncome() != null) {
+            viewModel.getMonthIncome().observe(getViewLifecycleOwner(), monthIncome -> {
+                if (monthIncome != null) {
+                    updateHeaderData();
+                }
+            });
+        }
+        
+        // 观察预算进度
+        if (viewModel.getBudgetProgress() != null) {
+            viewModel.getBudgetProgress().observe(getViewLifecycleOwner(), budgetProgress -> {
+                if (budgetProgress != null) {
+                    updateHeaderData();
+                }
+            });
+        }
+        
+        // 观察预算使用情况
+        if (viewModel.getBudgetUsageText() != null) {
+            viewModel.getBudgetUsageText().observe(getViewLifecycleOwner(), budgetUsageText -> {
+                if (budgetUsageText != null) {
+                    updateHeaderData();
+                }
+            });
+        }
+        
+        // 观察是否有预算
+        if (viewModel.getHasBudget() != null) {
+            viewModel.getHasBudget().observe(getViewLifecycleOwner(), hasBudget -> {
+                // 可以根据是否有预算进行额外的UI处理
+                updateHeaderData();
+            });
+        }
+    }
+    
+    /**
+     * 观察是否有账单数据
+     */
+    private void observeHasBills() {
+        if (viewModel.getHasBills() != null) {
+            viewModel.getHasBills().observe(getViewLifecycleOwner(), hasBills -> {
+                if (homeAdapter != null) {
+                    homeAdapter.setHasBills(hasBills != null ? hasBills : false);
+                }
+            });
+        }
+    }
+    
+    /**
+     * 更新头部数据
+     */
+    private void updateHeaderData() {
+        String todayExpense = viewModel.getTodayExpense() != null && viewModel.getTodayExpense().getValue() != null ? 
+                viewModel.getTodayExpense().getValue() : "¥0.00";
+        String monthExpense = viewModel.getMonthExpense() != null && viewModel.getMonthExpense().getValue() != null ? 
+                viewModel.getMonthExpense().getValue() : "¥0.00";
+        String monthIncome = viewModel.getMonthIncome() != null && viewModel.getMonthIncome().getValue() != null ? 
+                viewModel.getMonthIncome().getValue() : "¥0.00";
+        int budgetProgress = viewModel.getBudgetProgress() != null && viewModel.getBudgetProgress().getValue() != null ? 
+                viewModel.getBudgetProgress().getValue() : 0;
+        int budgetProgressColor = viewModel.getBudgetProgressColor();
+        
+        // 根据是否有预算显示不同的文本
+        Boolean hasBudget = viewModel.getHasBudget() != null ? viewModel.getHasBudget().getValue() : null;
+        String budgetUsageText;
+        if (hasBudget != null && !hasBudget) {
+            budgetUsageText = "请先设置预算";
+        } else {
+            budgetUsageText = viewModel.getBudgetUsageText() != null && viewModel.getBudgetUsageText().getValue() != null ? 
+                    viewModel.getBudgetUsageText().getValue() : "¥0.00/¥0.00";
+        }
+        
+        HomeAdapter.HeaderData headerData = new HomeAdapter.HeaderData(
+                todayExpense, 
+                monthExpense, 
+                monthIncome, 
+                budgetProgress, 
+                budgetProgressColor,
+                budgetUsageText
+        );
+        homeAdapter.setHeaderData(headerData);
+    }
+
+    /**
+     * 加载真实账单数据
+     */
+    private void loadRealBillData() {
+        // 获取最近的账单数据（最近30条）
+        billRepository.getBillList(1, 30, null, null, null, null, null)
+                .observe(getViewLifecycleOwner(), response -> {
+                    if (response != null && response.isSuccess()) {
+                        List<Bill> bills = response.getData().getList();
+                        homeAdapter.setBills(bills);
+                    }
+                });
     }
 
     @RequiresApi(api = Build.VERSION_CODES.O)

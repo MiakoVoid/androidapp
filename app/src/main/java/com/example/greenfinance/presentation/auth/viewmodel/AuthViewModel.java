@@ -79,6 +79,7 @@ public class AuthViewModel extends ViewModel {
      * @return token是否有效
      */
     public boolean isTokenValid() {
+        // 检查token是否有效（7天内）
         return loginUseCase.isTokenValid();
     }
     
