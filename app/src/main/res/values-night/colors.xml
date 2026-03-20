@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="background_color">#0F1512</color>
+    <color name="background_color_card">#151E19</color>
+    <color name="surface_color">#151E19</color>
+    <color name="surface_variant">#1B2721</color>
+    <color name="surface_secondary">#18231D</color>
+    <color name="background_surface">#0F1512</color>
+
+    <color name="text_primary">#E6EFEA</color>
+    <color name="text_primary_color">#E6EFEA</color>
+    <color name="text_secondary">#B7C5BE</color>
+    <color name="text_secondary_color">#B7C5BE</color>
+    <color name="text_hint">#7E8E86</color>
+
+    <color name="border_color">#2A3A32</color>
+    <color name="overlay_color">#E6EFEA33</color>
+    <color name="on_surface">#E6EFEA</color>
+    <color name="on_surface_variant">#B7C5BE</color>
+
+    <color name="disabled_color">#1B2721</color>
+    <color name="selected_category_background">#1B2721</color>
+    <color name="selected_category_text">#90B09C</color>
+</resources>
+

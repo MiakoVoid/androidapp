@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/action_sort"
+        android:title="排序"
+        android:showAsAction="never" />
+    <item
+        android:id="@+id/action_select"
+        android:title="批量删除"
+        android:showAsAction="never" />
+</menu>
+

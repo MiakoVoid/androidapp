@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Selected state text color -->
+    <item android:state_selected="true" android:color="@color/white" />
+    <!-- Today text color (if we could differentiate via state, otherwise handle in code) -->
+    <!-- Default text color -->
+
+    <item android:color="@color/text_primary" />
+</selector>

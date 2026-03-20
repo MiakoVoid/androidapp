@@ -35,10 +35,16 @@
         <!-- Surface and background colors. -->
         <item name="colorSurface">@color/surface_color</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorSurfaceVariant">#F2F7F3</item>
+        <item name="colorSurfaceVariant">@color/background_color</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
-        <item name="android:colorBackground">#F2F7F3</item>
+        <item name="android:colorBackground">@color/background_color</item>
         <item name="colorOnBackground">@color/text_primary</item>
+
+        <!-- Material 3 Button Colors Customization -->
+        <item name="colorSecondaryContainer">@color/light_grey_green</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
+        <item name="colorTertiaryContainer">@color/white</item>
+        <item name="colorOnTertiaryContainer">@color/text_primary</item>
 
         <!-- Text colors. -->
         <item name="android:textColorPrimary">@color/text_primary</item>
@@ -64,11 +70,27 @@
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorSurface">@color/surface_color</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorSurfaceVariant">#F2F7F3</item>
+        <item name="colorSurfaceVariant">@color/background_color</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
-        <item name="android:colorBackground">#F2F7F3</item>
+        <item name="android:colorBackground">@color/background_color</item>
         <item name="colorOnBackground">@color/text_primary</item>
         <item name="colorOutline">@color/border_color</item>
+        <item name="colorSecondaryContainer">@color/light_grey_green</item>
+        <item name="colorOnSecondaryContainer">@color/text_primary</item>
+    </style>
+
+    <style name="Widget.GreenFinance.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="backgroundTint">@color/light_grey_green</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="iconTint">@color/text_primary</item>
+    </style>
+
+    <style name="Widget.GreenFinance.Button.White" parent="Widget.Material3.Button.TonalButton">
+        <item name="backgroundTint">@color/white</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="iconTint">@color/text_primary</item>
+        <item name="strokeColor">@color/border_color</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 
     <style name="CalendarWeekDayText" parent="TextAppearance.Material3.BodySmall">
