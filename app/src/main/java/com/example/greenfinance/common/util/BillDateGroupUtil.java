@@ -70,7 +70,7 @@ public class BillDateGroupUtil {
                 Calendar entryDate = Calendar.getInstance();
                 assert date != null;
                 entryDate.setTime(date);
-
+        
                 String displayDate;
                 // 检查是否是今天
                 if (isSameDay(entryDate, today)) {
@@ -83,16 +83,30 @@ public class BillDateGroupUtil {
                 // 其他日期使用常规格式
                 else {
                     displayDate = displayFormat.format(date);
-                    // 确保显示为"周"而不是"星期"
+                    // 确保显示为“周”而不是“星期”
                     if (displayDate.contains("星期")) {
                         displayDate = displayDate.replace("星期", "周");
                     }
                 }
-
-                groupedItems.add(new BillHeader(displayDate));
+        
+                // 计算该日期的收入和支出总额
+                java.math.BigDecimal totalIncome = java.math.BigDecimal.ZERO;
+                java.math.BigDecimal totalExpense = java.math.BigDecimal.ZERO;
+                        
+                for (Bill bill : entry.getValue()) {
+                    if (bill.getAmount() != null) {
+                        if (bill.getType() == 1) { // 收入
+                            totalIncome = totalIncome.add(bill.getAmount());
+                        } else if (bill.getType() == 2) { // 支出
+                            totalExpense = totalExpense.add(bill.getAmount());
+                        }
+                    }
+                }
+        
+                groupedItems.add(new BillHeader(displayDate, totalIncome, totalExpense));
                 groupedItems.addAll(entry.getValue());
             } catch (Exception e) {
-                // 使用Log类进行更健壮的日志记录
+                // 使用 Log 类进行更健壮的日志记录
                 Log.e(TAG, "Error processing bill date grouping", e);
             }
         }

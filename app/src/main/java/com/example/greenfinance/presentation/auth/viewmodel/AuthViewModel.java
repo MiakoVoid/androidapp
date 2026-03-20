@@ -5,23 +5,17 @@ import androidx.lifecycle.ViewModel;
 
 import com.example.greenfinance.data.model.AuthResult;
 import com.example.greenfinance.data.model.User;
-import com.example.greenfinance.data.repository.AuthRepositoryImpl;
-import com.example.greenfinance.domain.repository.AuthRepository;
-import com.example.greenfinance.domain.usecase.auth.LoginUseCase;
-import com.example.greenfinance.domain.usecase.auth.RegisterUseCase;
+import com.example.greenfinance.data.repository.repositoryImpl.AuthRepositoryImpl;
+import com.example.greenfinance.data.repository.AuthRepository;
 
 public class AuthViewModel extends ViewModel {
-    // 登录注册相关的ViewModel逻辑
+    // 登录注册相关的 ViewModel 逻辑
     
     private final AuthRepository authRepository;
-    private final LoginUseCase loginUseCase;
-    private final RegisterUseCase registerUseCase;
     
     public AuthViewModel() {
-        // 初始化仓库和用例
+        // 初始化仓库
         authRepository = new AuthRepositoryImpl();
-        loginUseCase = new LoginUseCase(authRepository);
-        registerUseCase = new RegisterUseCase(authRepository);
     }
     
     /**
@@ -32,9 +26,18 @@ public class AuthViewModel extends ViewModel {
      */
     public LiveData<AuthResult> login(String username, String password, boolean rememberMe) {
         try {
-            return loginUseCase.execute(username, password, rememberMe);
+            // 数据验证
+            if (username == null || username.trim().isEmpty()) {
+                throw new IllegalArgumentException("用户名不能为空");
+            }
+
+            if (password == null || password.length() < 6) {
+                throw new IllegalArgumentException("密码长度不能少于 6 位");
+            }
+
+            return authRepository.login(username, password, rememberMe);
         } catch (IllegalArgumentException e) {
-            // 创建一个立即返回错误的LiveData
+            // 创建一个立即返回错误的 LiveData
             androidx.lifecycle.MutableLiveData<AuthResult> errorResult = new androidx.lifecycle.MutableLiveData<>();
             errorResult.setValue(new AuthResult(false, e.getMessage(), null));
             return errorResult;
@@ -49,9 +52,34 @@ public class AuthViewModel extends ViewModel {
      */
     public LiveData<AuthResult> register(String username, String password, String confirmPassword) {
         try {
-            return registerUseCase.execute(username, password, confirmPassword);
+            // 数据验证
+            if (username == null || username.trim().isEmpty()) {
+                throw new IllegalArgumentException("用户名不能为空");
+            }
+    
+            if (username.length() < 3 || username.length() > 20) {
+                throw new IllegalArgumentException("用户名长度必须在 3-20 位之间");
+            }
+    
+            if (!username.matches("^[a-zA-Z0-9_]+$")) {
+                throw new IllegalArgumentException("用户名只能包含字母、数字和下划线");
+            }
+    
+            if (password == null || password.length() < 6 || password.length() > 20) {
+                throw new IllegalArgumentException("密码长度必须在 6-20 位之间");
+            }
+    
+            if (!password.matches("^(?=.*[a-zA-Z])(?=.*\\d).+$")) {
+                throw new IllegalArgumentException("密码必须包含字母和数字");
+            }
+    
+            if (!password.equals(confirmPassword)) {
+                throw new IllegalArgumentException("两次输入的密码不一致");
+            }
+    
+            return authRepository.register(username, password);
         } catch (IllegalArgumentException e) {
-            // 创建一个立即返回错误的LiveData
+            // 创建一个立即返回错误的 LiveData
             androidx.lifecycle.MutableLiveData<AuthResult> errorResult = new androidx.lifecycle.MutableLiveData<>();
             errorResult.setValue(new AuthResult(false, e.getMessage(), null));
             return errorResult;
@@ -75,12 +103,54 @@ public class AuthViewModel extends ViewModel {
     }
     
     /**
-     * 检查token是否有效
-     * @return token是否有效
+     * 用户登出
+     * @return 登出结果
+     */
+    public LiveData<Boolean> logout() {
+        return authRepository.logout();
+    }
+    
+    /**
+     * 修改密码
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     * @return 修改结果
+     */
+    public LiveData<AuthResult> changePassword(String oldPassword, String newPassword) {
+        if (oldPassword == null || oldPassword.isEmpty()) {
+            androidx.lifecycle.MutableLiveData<AuthResult> result = new androidx.lifecycle.MutableLiveData<>();
+            result.setValue(new AuthResult(false, "旧密码不能为空", null));
+            return result;
+        }
+        if (newPassword == null || newPassword.length() < 6) {
+            androidx.lifecycle.MutableLiveData<AuthResult> result = new androidx.lifecycle.MutableLiveData<>();
+            result.setValue(new AuthResult(false, "新密码长度不能少于 6 位", null));
+            return result;
+        }
+        return authRepository.changePassword(oldPassword, newPassword);
+    }
+    
+    /**
+     * 注销账号
+     * @param password 验证密码
+     * @return 注销结果
+     */
+    public LiveData<AuthResult> deactivate(String password) {
+        if (password == null || password.isEmpty()) {
+            androidx.lifecycle.MutableLiveData<AuthResult> result = new androidx.lifecycle.MutableLiveData<>();
+            result.setValue(new AuthResult(false, "密码不能为空", null));
+            return result;
+        }
+        return authRepository.deactivate(password);
+    }
+    
+    /**
+     * 检查 token 是否有效
+     * @return token 是否有效
      */
     public boolean isTokenValid() {
-        // 检查token是否有效（7天内）
-        return loginUseCase.isTokenValid();
+        // 检查 token 是否有效（7 天内）
+        return authRepository.isTokenValid();
     }
     
     /**
@@ -88,6 +158,6 @@ public class AuthViewModel extends ViewModel {
      * @return 保存的凭据
      */
     public AuthResult getSavedCredentials() {
-        return loginUseCase.getSavedCredentials();
+        return authRepository.getSavedCredentials();
     }
 }

@@ -4,7 +4,10 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.content.Intent;
 import android.graphics.Rect;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MotionEvent;
@@ -20,7 +23,7 @@ import com.example.greenfinance.common.util.FabGestureHandler;
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.example.greenfinance.presentation.bill.view.ManualBillingActivity;
-import com.example.greenfinance.presentation.bill.view.ScreenshotBillingActivity;
+import com.example.greenfinance.presentation.bill.view.ScreenCapturePermissionActivity;
 import com.example.greenfinance.presentation.bill.view.TextBillingDialogFragment;
 import com.example.greenfinance.presentation.calendar.view.CalendarFragment;
 import com.example.greenfinance.presentation.home.view.HomeFragment;
@@ -490,7 +493,12 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
      * 跳转到截图记账页面
      */
     private void navigateToScreenshotBilling() {
-        Intent intent = new Intent(this, ScreenshotBillingActivity.class);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+            startActivity(intent);
+            return;
+        }
+        Intent intent = new Intent(this, ScreenCapturePermissionActivity.class);
         startActivity(intent);
     }
     

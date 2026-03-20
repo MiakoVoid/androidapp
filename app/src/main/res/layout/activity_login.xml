@@ -104,6 +104,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/auth_button_height"
                     android:layout_marginBottom="@dimen/auth_input_margin_bottom"
+                    android:backgroundTint="@color/black"
+                    android:textColor="@color/white"
                     android:text="@string/login_button_text"
                     android:textSize="@dimen/auth_button_text_size"
                     app:cornerRadius="@dimen/auth_button_corner_radius" />
@@ -123,6 +125,17 @@
             </LinearLayout>
 
         </com.google.android.material.card.MaterialCardView>
+
+        <ProgressBar
+            android:id="@+id/loading_indicator"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            android:elevation="10dp" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </layout>

@@ -42,4 +42,7 @@
     <dimen name="add_bill_bottom_card_height">70dp</dimen>
     <dimen name="add_bill_bottom_card_margin_bottom">24dp</dimen>
     <dimen name="add_bill_number_button_margin">6dp</dimen>
+    
+    <!-- 报表页面尺寸 -->
+    <dimen name="chart_height">400dp</dimen>
 </resources>

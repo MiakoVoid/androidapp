@@ -16,6 +16,34 @@ public class ExpectedExpense {
     private Date createTime;
     private Date updateTime;
 
+    public enum PaymentStatus {
+        PAID("paid"),
+        UNPAID("unpaid");
+
+        private final String value;
+
+        PaymentStatus(String value) {
+            this.value = value;
+        }
+
+        public String getValue() {
+            return value;
+        }
+
+        public static PaymentStatus fromValue(String value) {
+            for (PaymentStatus status : PaymentStatus.values()) {
+                if (status.value.equals(value)) {
+                    return status;
+                }
+            }
+            return UNPAID;
+        }
+    }
+
+    private String paymentStatus = PaymentStatus.UNPAID.getValue();
+    private String categoryName;
+    private String categoryIcon;
+
     // 构造函数
     public ExpectedExpense() {
     }
@@ -28,6 +56,21 @@ public class ExpectedExpense {
     }
 
     // Getter 和 Setter 方法
+    public String getCategoryName() {
+        return categoryName;
+    }
+
+    public void setCategoryName(String categoryName) {
+        this.categoryName = categoryName;
+    }
+
+    public String getCategoryIcon() {
+        return categoryIcon;
+    }
+
+    public void setCategoryIcon(String categoryIcon) {
+        this.categoryIcon = categoryIcon;
+    }
     public long getId() {
         return id;
     }
@@ -54,6 +97,24 @@ public class ExpectedExpense {
 
     public long getCategoryId() {
         return categoryId;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || getClass() != o.getClass()) return false;
+        ExpectedExpense that = (ExpectedExpense) o;
+        return id == that.id &&
+                status == that.status &&
+                java.util.Objects.equals(paymentStatus, that.paymentStatus) &&
+                (amount != null ? amount.compareTo(that.amount) == 0 : that.amount == null) &&
+                java.util.Objects.equals(remark, that.remark) &&
+                java.util.Objects.equals(dueDate, that.dueDate);
+    }
+
+    @Override
+    public int hashCode() {
+        return java.util.Objects.hash(id, amount, remark, dueDate, status, paymentStatus);
     }
 
     public void setCategoryId(long categoryId) {
@@ -98,6 +159,34 @@ public class ExpectedExpense {
 
     public void setStatus(int status) {
         this.status = status;
+        if (status == 2) {
+            this.paymentStatus = PaymentStatus.PAID.getValue();
+        } else if (status == 1) {
+            this.paymentStatus = PaymentStatus.UNPAID.getValue();
+        } else if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
+            this.paymentStatus = PaymentStatus.UNPAID.getValue();
+        }
+    }
+
+    public String getPaymentStatus() {
+        return paymentStatus;
+    }
+
+    public void setPaymentStatus(String paymentStatus) {
+        this.paymentStatus = paymentStatus;
+        if (PaymentStatus.PAID.getValue().equals(paymentStatus)) {
+            this.status = 2;
+        } else if (PaymentStatus.UNPAID.getValue().equals(paymentStatus) && this.status == 0) {
+            this.status = 1;
+        }
+    }
+
+    public boolean isPaid() {
+        return status == 2 || PaymentStatus.PAID.getValue().equals(paymentStatus);
+    }
+
+    public boolean isCanceled() {
+        return status == 3;
     }
 
     public Date getCreateTime() {

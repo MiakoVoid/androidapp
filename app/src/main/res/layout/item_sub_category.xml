@@ -1,21 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="wrap_content"
-    android:layout_height="80dp"
+    android:layout_height="wrap_content"
+    android:minWidth="50dp"
     android:gravity="center"
     android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:layout_marginStart="24dp"
-    android:background="?android:attr/selectableItemBackgroundBorderless">
+    android:paddingHorizontal="1dp"
+    android:paddingVertical="1dp"
+    android:layout_marginEnd="1dp">
 
     <FrameLayout
-        android:layout_width="40dp"
-        android:layout_height="40dp">
+        android:layout_width="32dp"
+        android:layout_height="32dp">
 
         <ImageView
             android:id="@+id/iv_category_icon"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:src="@drawable/ic_category_food"
             android:scaleType="centerInside" />
 
@@ -25,9 +26,11 @@
         android:id="@+id/tv_category_name"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="2dp"
+        android:layout_marginTop="1dp"
         android:text="餐饮"
         android:textColor="@color/text_primary"
-        android:textSize="12sp" />
+        android:textSize="11sp"
+        android:maxLines="1"
+        android:ellipsize="end" />
 
 </LinearLayout>

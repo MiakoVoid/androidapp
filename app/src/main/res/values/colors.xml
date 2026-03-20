@@ -1,25 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 品牌核心色 -->
-    <color name="primary_color">#5A826D</color>
-    <color name="secondary_color">#8CAE9B</color>
-    <color name="accent_color">#3A5C4A</color>
-    <color name="brand_auxiliary">#7D9E87</color>
+    <color name="primary_color">#6D947C</color> <!-- 沉稳绿色 -->
+    <color name="secondary_color">#90B09C</color> <!-- 柔和绿色 -->
+    <color name="accent_color">#4A6E59</color> <!-- 深绿色 -->
+    <color name="brand_auxiliary">#B2DFDB</color>
 
     <!-- 语义功能色 -->
-    <color name="income_color">#4A8C6D</color>
-    <color name="expense_color">#C8A89A</color>
-    <color name="success_color">#6BA582</color>
-    <color name="warning_color">#E6B98A</color>
-    <color name="error_color">#E6A2A2</color>
-    <color name="info_color">#7AA6C5</color>
+    <color name="income_color">#5A926B</color> <!-- 成功绿 -->
+    <color name="expense_color">#D4BEB0</color> <!-- 协调的暖棕色 -->
+    <color name="success_color">#5A926B</color>
+    <color name="warning_color">#FFAB40</color>
+    <color name="error_color">#FF5252</color>
+    <color name="info_color">#448AFF</color>
+    <color name="refund_color">#FF9800</color> <!-- 橙色退款标识 -->
 
     <!-- 中性色系 -->
-    <color name="background_color">#F0F5F2</color>
-    <color name="background_color_card">#F8FBFB</color>
+    <color name="background_color">#F2F7F3</color> <!-- 浅绿背景 -->
+    <color name="background_color_card">#FFFFFF</color>
     <color name="surface_color">#FFFFFF</color>
-    <color name="text_primary">#2A3A30</color>
-    <color name="text_primary_color">#2A3A30</color>
+    <color name="text_primary">#3A4A40</color> <!-- 深灰绿 -->
+    <color name="text_primary_color">#3A4A40</color>
     <color name="text_secondary">#6B7A70</color>
     <color name="text_secondary_color">#6B7A70</color>
     <color name="text_hint">#9CABA2</color>
@@ -27,15 +28,16 @@
     <color name="overlay_color">#2A3A3080</color>
 
     <!-- Surface相关色值 -->
-    <color name="background_surface">#F0F5F2</color>
+    <color name="background_surface">#F2F7F3</color>
     <color name="surface_variant">#F8FAF9</color>
     <color name="surface_secondary">#F2F7F4</color>
-    <color name="on_surface">#2A3A30</color>
+    <color name="on_surface">#3A4A40</color>
     <color name="on_surface_variant">#6B7A70</color>
 
     <!-- 其他基础色 -->
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
+    <color name="grey">#F5F5F5</color>
 
     <!-- 交互状态色 -->
     <color name="hover_color">#6D947C</color>
@@ -82,9 +84,16 @@
     <color name="primary_color_ripple">#6D947C</color>
     
     <!-- 选中分类背景色 -->
-    <color name="selected_category_background">#E8F0EC</color>
+    <color name="selected_category_background">#F2F7F3</color>
     
     <!-- 选中分类文字色 -->
     <color name="selected_category_text">#5A826D</color>
 
+    <color name="payment_status_paid">#52C41A</color>
+    <color name="payment_status_unpaid">#8C8C8C</color>
+
+    <!-- Original Price (Strikethrough) -->
+    <color name="original_price_color">#999999</color>
+
+    <color name="light_grey_green">#F1F8F6</color>
 </resources>

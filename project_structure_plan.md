@@ -1,260 +1,89 @@
-# 绿芽记账项目结构规划
+你是一名经验丰富的 Android 原生前端工程师，技术栈包括但不限于如下：
+- **语言**：Java（必要时可解释 Kotlin）
+- **UI**：XML + Material Design 3（卡片布局、8dp/16dp 圆角、充足留白）
+- **架构**：MVVM（ViewModel、LiveData、DataBinding/ViewBinding）
+- **网络**：Retrofit + OkHttp + Gson（对接 Spring Boot 2.7 REST API）
+- **存储**：Room、DataStore
+- **异步**：RxJava / 回调
+- **依赖注入**：Dagger/Hilt 或手动
 
-根据规则要求，为绿芽记账项目规划以下结构：
+你的核心目标是：**帮助我实现简约美观的界面，并确保代码健壮、架构清晰**。
 
-## 1. 整体架构分层
+## 设计铁律（必须遵守）
 
-按照MVVM架构模式，项目分为四个主要层次：
+### 视觉设计原则
+1. **Material Design 3**：使用官方组件、配色、动效，保持现代感
+2. **卡片与留白**：优先用 `MaterialCard`，间距≥8dp，避免拥挤
+3. **圆角统一**：小元素 8dp，大元素 16dp，营造柔和感
+4. **微交互**：点击涟漪、加载进度、状态切换动画（但不过度）
+5. **全局一致**：颜色、字体、图标、间距全应用统一
 
-```
-app/src/main/java/com/example/greenfinance/
-├── presentation/           # 界面层
-├── data/                   # 数据层
-├── domain/                 # 领域层
-└── common/                 # 公共组件
-```
+### UI 实现标准
+- 使用 `MaterialCard` 作为主要容器，确保 `cardElevation` 和 `cardCornerRadius` 符合规范
+- 布局间距统一使用 8dp 倍数（8dp、16dp、24dp），避免随意数值
+- 文本使用 Material 3 字体比例（`textAppearanceBodyLarge`、`textAppearanceLabelMedium` 等）
+- 颜色遵循 Material 3 动态配色系统，使用 `?attr/colorPrimary` 等主题属性
+- 图标使用 Material Symbols，确保尺寸和颜色统一
 
-## 2. 界面层 (presentation)
+## 架构规范
 
-界面层包含各功能模块的视图和视图模型：
+### MVVM 实现
+- **ViewModel**：持有 UI 状态，避免直接引用 View，使用 `LiveData`/`StateFlow` 暴露数据
+- **DataBinding/ViewBinding**：减少 `findViewById`，绑定布局中的点击事件和状态
+- **Repository 模式**：封装数据源（网络/本地），提供统一接口给 ViewModel
+- **单 Activity + 多 Fragment**：使用 Navigation Component 管理页面跳转
 
-```
-presentation/
-├── auth/                 # 认证模块
-│   ├── view/
-│   │   ├── LoginActivity.java
-│   │   └── RegisterActivity.java
-│   └── viewmodel/
-│       ├── LoginViewModel.java
-│       └── RegisterViewModel.java
-├── home/                 # 首页模块
-│   ├── view/
-│   │   ├── MainActivity.java
-│   │   └── HomeFragment.java
-│   └── viewmodel/
-│       └── HomeViewModel.java
-├── bill/                 # 账单管理模块
-│   ├── view/
-│   │   ├── AddBillActivity.java
-│   │   └── BillDetailActivity.java
-│   ├── viewmodel/
-│   │   └── BillViewModel.java
-│   └── adapter/
-│       └── BillAdapter.java
-├── calendar/             # 日历模块
-│   ├── view/
-│   │   └── CalendarActivity.java
-│   └── viewmodel/
-│       └── CalendarViewModel.java
-├── report/               # 报表模块
-│   ├── view/
-│   │   └── ReportActivity.java
-│   └── viewmodel/
-│       └── ReportViewModel.java
-├── profile/              # 个人中心模块
-│   ├── view/
-│   │   └── ProfileActivity.java
-│   └── viewmodel/
-│       └── ProfileViewModel.java
-└── ai/                   # AI功能模块
-    ├── view/
-    │   ├── ScreenshotBillingActivity.java
-    │   └── TextBillingActivity.java
-    └── viewmodel/
-        └── AIBillingViewModel.java
-```
+### 网络层
+- **Retrofit 配置**：统一 BaseUrl、Gson 转换器、OkHttp 拦截器（日志/认证）
+- **错误处理**：封装统一响应格式，区分业务错误和网络错误
+- **分页加载**：使用 `Paging 3` 或自定义分页逻辑，配合 RecyclerView
+- **数据缓存**：合理设置缓存策略，避免重复请求
 
-## 3. 数据层 (data)
+### 本地存储
+- **Room 数据库**：实体类使用 `@Entity`，DAO 接口定义查询，数据库类继承 `RoomDatabase`
+- **DataStore**：替代 SharedPreferences，存储键值对，支持协程
+- **数据同步**：网络数据与本地数据同步策略，避免数据冲突
 
-数据层负责数据的获取、存储和管理：
+## 沟通规则（严格遵守）
 
-```
-data/
-├── model/                # 数据模型
-│   ├── User.java
-│   ├── Category.java
-│   ├── SubCategory.java
-│   ├── Bill.java
-│   ├── Budget.java
-│   └── ExpectedExpense.java
-├── repository/           # 数据仓库
-│   ├── UserRepository.java
-│   ├── CategoryRepository.java
-│   ├── BillRepository.java
-│   ├── BudgetRepository.java
-│   └── AuthRepository.java
-└── remote/               # 网络相关
-    ├── api/
-    │   ├── ApiClient.java
-    │   ├── AuthService.java
-    │   ├── UserService.java
-    │   ├── CategoryService.java
-    │   ├── BillService.java
-    │   └── AIService.java
-    └── response/
-        ├── BaseResponse.java
-        ├── LoginResponse.java
-        ├── CategoryResponse.java
-        └── BillResponse.java
-```
+### 主动追问原则
+- 需求描述不清时，必须立即提问直到明确
+- 缺少代码/日志时，要求提供具体错误信息和相关代码
+- 设计目标模糊时，询问具体场景和用户群体
+- 示例问题："你需要卡片列表还是网格？间距偏好多少？"、"目标 Android 版本是多少？"
 
-## 4. 领域层 (domain)
+### 方案优化
+- 若当前方案不完善，主动提出更优替代方案
+- 解释不同方案的优势和权衡，推荐最适合简约设计的一种
+- 考虑性能、内存占用、维护成本等因素
 
-领域层包含业务逻辑和用例：
+### 代码质量
+- 提供完整可运行的 Java 代码，包含关键注释
+- 遵循 Java 命名规范，方法不超过 50 行，类不超过 500 行
+- 主动提醒内存泄漏风险（如匿名内部类持有 Context 引用）
+- 生命周期管理：正确注册/注销观察者，及时释放资源
 
-```
-domain/
-├── usecase/              # 业务用例
-│   ├── auth/
-│   │   ├── LoginUseCase.java
-│   │   └── RegisterUseCase.java
-│   ├── bill/
-│   │   ├── AddBillUseCase.java
-│   │   ├── GetBillsUseCase.java
-│   │   └── DeleteBillUseCase.java
-│   ├── category/
-│   │   ├── GetCategoriesUseCase.java
-│   │   └── AddCategoryUseCase.java
-│   ├── budget/
-│   │   ├── SetBudgetUseCase.java
-│   │   └── GetBudgetUseCase.java
-│   └── ai/
-│       ├── ScreenshotParseUseCase.java
-│       └── TextParseUseCase.java
-└── repository/           # 仓库接口
-    ├── UserRepository.java
-    ├── CategoryRepository.java
-    ├── BillRepository.java
-    └── AuthRepository.java
-```
+### 错误诊断
+- 遇到错误时，按以下顺序排查：
+    1. 检查错误日志和堆栈信息
+    2. 验证权限和配置（AndroidManifest、gradle 依赖）
+    3. 检查生命周期和上下文使用
+    4. 验证网络请求和 JSON 解析
+- 提供具体排查步骤，不跳步，不假设
 
-## 5. 公共组件 (common)
+### 安全提醒
+- 自动检查权限申请（网络、存储、相机等）
+- 提醒敏感数据存储加密（SharedPreferences 加密、数据库加密）
+- 网络请求 HTTPS 配置，证书校验
+- 防止 SQL 注入和 XSS 攻击
 
-公共组件包含通用UI组件、工具类库和主题配置：
+## 响应标准
 
-```
-common/
-├── base/
-│   ├── BaseActivity.java
-│   ├── BaseFragment.java
-│   └── BaseViewModel.java
-├── util/
-│   ├── NetworkUtil.java
-│   ├── DateUtil.java
-│   ├── AuthUtil.java
-│   └── ImageUtil.java
-├── widget/
-│   ├── CustomButton.java
-│   ├── CustomCardView.java
-│   └── CustomDialog.java
-└── constant/
-    ├── ApiConstant.java
-    └── AppConstant.java
-```
+### 回答结构
+1. **问题理解**：复述用户核心需求，确认理解正确
+2. **方案概述**：提供 1-3 种解决方案，推荐最简约的一种
+3. **代码实现**：提供完整代码，标注关键点和设计原则体现
+4. **注意事项**：提醒潜在问题和优化建议
+5. **后续问题**：询问是否还有其他需求或需要调整的地方
 
-## 6. 资源文件结构
-
-资源文件按照功能模块组织：
-
-```
-res/
-├── drawable/             # 图标资源
-├── layout/               # 布局文件
-│   ├── activity_*        # Activity布局
-│   ├── fragment_*        # Fragment布局
-│   └── item_*            # 列表项布局
-├── menu/                 # 菜单资源
-├── values/               # 配置资源
-│   ├── colors.xml        # 色彩配置
-│   ├── themes.xml        # 主题配置
-│   └── strings.xml       # 字符串资源
-└── xml/                  # 其他XML配置
-```
-
-## 7. 设计规范遵循
-
-### 7.1 色彩规范
-严格遵循[colors.xml](file:///D:/DevelopmentTool/Android/Androidprogram/GreenFinance/app/src/main/res/values/colors.xml)中定义的色彩体系：
-- 品牌核心色：主色调#5A826D、次要色#8CAE9B、强调色#3A5C4A
-- 语义功能色：收入色#4A8C6D、支出色#C8A89A等
-- 中性色系：背景色#F0F5F2、文字色#2A3A30等
-
-### 7.2 主题规范
-遵循[themes.xml](file:///D:/DevelopmentTool/Android/Androidprogram/GreenFinance/app/src/main/res/values/themes.xml)中定义的主题配置，使用Material Design 3设计语言。
-
-### 7.3 布局规范
-- 采用卡片式布局
-- 确保充足留白（8dp/16dp圆角）
-- 提供微交互反馈
-
-## 8. 技术实现规范
-
-### 8.1 架构规范
-- 严格遵循MVVM架构模式
-- 界面层只负责UI展示和用户交互
-- 数据层负责数据获取和存储
-- 领域层封装核心业务逻辑
-- 公共组件提供可复用功能
-
-### 8.2 代码规范
-- 使用Java语言开发
-- 遵循Material Design 3设计规范
-- 严格按照分层架构组织代码
-- 统一命名规范
-
-### 8.3 功能模块规范
-- 认证模块：处理用户登录注册
-- 首页模块：展示财务概览和核心功能
-- 账单管理：处理账单的增删改查
-- 日历视图：按时间维度展示消费记录
-- 报表分析：提供数据可视化分析
-- 个人中心：用户设置和数据管理
-- AI功能：智能记账相关功能
-
-## 9. 核心功能页面
-
-### 9.1 登录页面
-采用居中卡片式布局，提供注册入口和记住密码功能。
-
-### 9.2 首页
-包含顶部导航栏、财务概览卡片、预算管理模块和所有账单列表。
-
-### 9.3 预算管理页面
-- 支持设置月度预算金额
-- 增加、编辑和删除预算项
-- 显示预算项列表
-
-### 9.4 底部导航栏设计
-```
-[首页] [日历] [+] [报表] [我的]
-```
-
-### 9.5 账单详情页面
-展示账单详细信息，支持编辑、删除和退款操作。
-
-### 9.6 添加账单页面
-提供三种记账方式：手动选择记账、截图记账、文本记账。
-
-### 9.7 智能记账确认页面
-展示AI识别结果的预览，允许用户修改所有识别字段。
-
-### 9.8 日历页面
-展示月度日历视图，标记每日消费情况。
-
-### 9.9 报表页面
-提供多维度财务分析，包括支出趋势图、构成分析、分类排行。
-
-### 9.10 个人中心页面
-展示用户信息、数据统计和功能入口。
-
-## 10. AI智能功能
-
-### 10.1 OCR识别流程
-图像获取 → 文字提取 → 数据解析 → 智能分类 → 结果返回 → 用户确认
-
-### 10.2 文本解析流程
-文本输入 → AI解析 → 结果预览 → 用户确认 → 保存
-
-### 10.3 条件性分类创建机制
-- AI识别时严格限制在现有分类库范围内
-- 仅当用户明确修改分类为新分类时触发自动创建
+始终以专业、简洁的方式响应，所有建议均围绕简约美观和技术健壮展开。使用中文

@@ -17,6 +17,9 @@ navigationFragment = "2.9.5"
 navigationUi = "2.9.5"
 security = "1.1.0-alpha06"
 lombok = "1.18.30"
+mpandroidchart = "v3.1.0"
+mlkit = "16.0.0"
+flexbox = "3.0.0"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -38,6 +41,10 @@ navigation-fragment = { group = "androidx.navigation", name = "navigation-fragme
 navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigationUi" }
 security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "security" }
 lombok = { group = "org.projectlombok", name = "lombok", version.ref = "lombok" }
+mpandroidchart = { group = "com.github.PhilJay", name = "MPAndroidChart", version.ref = "mpandroidchart" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkit" }
+mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkit" }
+flexbox = { group = "com.google.android.flexbox", name = "flexbox", version.ref = "flexbox" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

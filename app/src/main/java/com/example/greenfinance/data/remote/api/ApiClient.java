@@ -7,8 +7,29 @@ import androidx.annotation.NonNull;
 
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonNull;
+import com.google.gson.JsonParseException;
+import com.google.gson.JsonPrimitive;
+import com.google.gson.JsonSerializationContext;
+import com.google.gson.JsonSerializer;
+
+import com.google.gson.TypeAdapter;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
+import com.google.gson.stream.JsonWriter;
 
 import java.io.IOException;
+import java.lang.reflect.Type;
+import java.text.ParseException;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.Locale;
+import java.util.TimeZone;
 
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
@@ -22,10 +43,37 @@ import retrofit2.converter.gson.GsonConverterFactory;
  * API客户端配置类
  */
 public class ApiClient {
-//    private static final String BASE_URL = "http://192.168.0.102:8080/api/";
-    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
+//    private static final String BASE_URL = "http://localhost:8080/api/"; // 配合 adb reverse 使用
+//    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
+    private static final String BASE_URL = "http://10.160.86.165:8080/api/";
     private static final String TAG = "ApiClient";
     private static Retrofit retrofit = null;
+    private static Gson gsonInstance = null;
+
+    /**
+     * 获取基础 URL
+     * @return 基础 URL
+     */
+    public static String getBaseUrl() {
+        return BASE_URL;
+    }
+
+    /**
+     * 获取全局统一配置的 Gson 实例
+     */
+    public static Gson getGson() {
+        if (gsonInstance == null) {
+            MultiFormatDateAdapter dateAdapter = new MultiFormatDateAdapter();
+            gsonInstance = new GsonBuilder()
+                    .setDateFormat("yyyy-MM-dd HH:mm:ss") // 默认格式保底
+                    .registerTypeAdapter(Date.class, dateAdapter)
+                    .registerTypeAdapter(java.sql.Timestamp.class, dateAdapter)
+                    .registerTypeAdapter(java.sql.Date.class, dateAdapter)
+                    .setLenient()
+                    .create();
+        }
+        return gsonInstance;
+    }
 
     public static Retrofit getClient() {
         if (retrofit == null) {
@@ -50,6 +98,10 @@ public class ApiClient {
                         Log.d(TAG, "Adding token to request: " + url);
                         requestBuilder.addHeader("Authorization", "Bearer " + token);
                     }
+
+                    // 统一设置 Content-Type 和 Accept 头部，确保使用 UTF-8
+                    // 使用 header() 方法覆盖可能存在的旧 header，而不是 addHeader()
+                    requestBuilder.header("Accept", "application/json; charset=UTF-8");
                     
                     Request newRequest = requestBuilder.build();
                     Response response = chain.proceed(newRequest);
@@ -79,11 +131,14 @@ public class ApiClient {
                     .addInterceptor(interceptor)
                     .build();
 
+            // 使用统一的 Gson 实例
+            Gson gson = getGson();
+
             // 创建Retrofit实例
             retrofit = new Retrofit.Builder()
                     .baseUrl(BASE_URL)
                     .client(client)
-                    .addConverterFactory(GsonConverterFactory.create())
+                    .addConverterFactory(GsonConverterFactory.create(gson))
                     .build();
         }
         return retrofit;
@@ -105,11 +160,117 @@ public class ApiClient {
         return getClient().create(CategoryService.class);
     }
 
+    public static SubCategoryService getSubCategoryService() {
+        return getClient().create(SubCategoryService.class);
+    }
+
     /**
      * 获取账单服务接口
      * @return BillService实例
      */
     public static BillService getBillService() {
         return getClient().create(BillService.class);
+    }
+
+    public static AiService getAiService() {
+        return getClient().create(AiService.class);
+    }
+
+    public static ExpectedExpenseService getExpectedExpenseService() {
+        return getClient().create(ExpectedExpenseService.class);
+    }
+
+    /**
+     * 获取预算服务接口
+     * @return BudgetService实例
+     */
+    public static BudgetService getBudgetService() {
+        return getClient().create(BudgetService.class);
+    }
+
+    /**
+     * 获取报表服务接口
+     * @return ReportService实例
+     */
+    public static ReportService getReportService() {
+        return getClient().create(ReportService.class);
+    }
+
+    public static SystemConfigService getSystemConfigService() {
+        return getClient().create(SystemConfigService.class);
+    }
+
+    public static UserService getUserService() {
+        return getClient().create(UserService.class);
+    }
+
+    public static CategoryKeywordService getCategoryKeywordService() {
+        return getClient().create(CategoryKeywordService.class);
+    }
+
+    private static final class MultiFormatDateAdapter extends TypeAdapter<Date> {
+        private static final String[] PATTERNS = new String[]{
+                "yyyy-MM-dd HH:mm:ss",
+                "yyyy-MM-dd'T'HH:mm:ss.SSSX",
+                "yyyy-MM-dd'T'HH:mm:ssX",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS",
+                "yyyy-MM-dd'T'HH:mm:ss",
+                "yyyy-MM-dd"
+        };
+
+        @Override
+        public void write(JsonWriter out, Date value) throws IOException {
+            if (value == null) {
+                out.nullValue();
+                return;
+            }
+            SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+            format.setTimeZone(TimeZone.getDefault());
+            out.value(format.format(value));
+        }
+
+        @Override
+        public Date read(JsonReader in) throws IOException {
+            if (in.peek() == JsonToken.NULL) {
+                in.nextNull();
+                return null;
+            }
+            
+            if (in.peek() == JsonToken.NUMBER) {
+                try {
+                    return new Date(in.nextLong());
+                } catch (Exception ignored) {
+                    return null;
+                }
+            }
+
+            String value = in.nextString();
+            if (value == null) {
+                return null;
+            }
+            value = value.trim();
+            if (value.isEmpty()) {
+                return null;
+            }
+
+            for (String pattern : PATTERNS) {
+                try {
+                    SimpleDateFormat format = new SimpleDateFormat(pattern, Locale.US);
+                    format.setLenient(true);
+                    if (pattern.contains("X")) {
+                        format.setTimeZone(TimeZone.getTimeZone("UTC"));
+                    }
+                    return format.parse(value);
+                } catch (ParseException ignored) {
+                }
+            }
+            // 如果所有格式都失败，尝试使用保底解析
+            try {
+                return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).parse(value);
+            } catch (ParseException e) {
+                Log.e("MultiFormatDateAdapter", "Failed to parse date: " + value);
+                return null;
+            }
+        }
     }
 }

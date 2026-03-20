@@ -1,4 +1,4 @@
-package com.example.greenfinance.data.repository;
+package com.example.greenfinance.data.repository.repositoryImpl;
 
 import android.util.Log;
 
@@ -14,7 +14,7 @@ import com.example.greenfinance.data.remote.api.AuthService;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.LoginResponse;
 import com.example.greenfinance.data.remote.response.RegisterResponse;
-import com.example.greenfinance.domain.repository.AuthRepository;
+import com.example.greenfinance.data.repository.AuthRepository;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -32,6 +32,15 @@ public class AuthRepositoryImpl implements AuthRepository {
 
     public AuthRepositoryImpl() {
         this.authService = ApiClient.getAuthService();
+        // 初始化时尝试从本地加载已保存的用户信息
+        String token = SecurePreferences.getToken();
+        long userId = SecurePreferences.getUserId();
+        String username = SecurePreferences.getUsername();
+        
+        if (token != null && userId > 0 && username != null) {
+            this.currentUser = new User(userId, username);
+            this.isLoggedIn = true;
+        }
     }
 
     @Override
@@ -53,9 +62,13 @@ public class AuthRepositoryImpl implements AuthRepository {
                         currentUser.setAvatarPath(loginResponse.getAvatarPath());
                         isLoggedIn = true;
                         
-                        // 每次登录并且选择了记住我时，都更新凭据和token
+                        // 每次登录都保存必要的用户信息和 token
                         if (rememberMe) {
-                            SecurePreferences.saveCredentials(username, password, loginResponse.getToken(), true);
+                            SecurePreferences.saveCredentials(loginResponse.getUserId(), username, password, loginResponse.getToken(), true);
+                        } else {
+                            // 如果不记住我，只保存 token 和用户基本信息，不保存密码
+                            SecurePreferences.saveToken(loginResponse.getToken());
+                            SecurePreferences.saveUserInfo(loginResponse.getUserId(), loginResponse.getUsername());
                         }
                         
                         result.setValue(new AuthResult(true, "登录成功", currentUser));
@@ -121,12 +134,91 @@ public class AuthRepositoryImpl implements AuthRepository {
     @Override
     public LiveData<Boolean> logout() {
         MutableLiveData<Boolean> result = new MutableLiveData<>();
+        
+        // 1. 调用服务器注销
+        authService.logout().enqueue(new Callback<BaseResponse<Object>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<Object>> call, @NonNull Response<BaseResponse<Object>> response) {
+                // 不管服务器返回成功还是失败，本地都要清除
+                performLocalLogout(result);
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<BaseResponse<Object>> call, @NonNull Throwable t) {
+                // 网络失败也要执行本地登出
+                performLocalLogout(result);
+            }
+        });
+        
+        return result;
+    }
+
+    private void performLocalLogout(MutableLiveData<Boolean> result) {
         // 清除用户信息
         currentUser = null;
         isLoggedIn = false;
         // 清除保存的凭据
         SecurePreferences.clearCredentials();
         result.setValue(true);
+    }
+
+    @Override
+    public LiveData<AuthResult> changePassword(String oldPassword, String newPassword) {
+        MutableLiveData<AuthResult> result = new MutableLiveData<>();
+        AuthService.ChangePasswordRequest request = new AuthService.ChangePasswordRequest(oldPassword, newPassword);
+        
+        authService.changePassword(request).enqueue(new Callback<BaseResponse<Object>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<Object>> call, @NonNull Response<BaseResponse<Object>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    BaseResponse<Object> baseResponse = response.body();
+                    if (baseResponse.isSuccess()) {
+                        result.setValue(new AuthResult(true, "修改密码成功", null));
+                    } else {
+                        result.setValue(new AuthResult(false, baseResponse.getMessage(), null));
+                    }
+                } else {
+                    result.setValue(new AuthResult(false, "修改密码失败，请稍后重试", null));
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<BaseResponse<Object>> call, @NonNull Throwable t) {
+                result.setValue(new AuthResult(false, "网络请求失败", null));
+            }
+        });
+        
+        return result;
+    }
+
+    @Override
+    public LiveData<AuthResult> deactivate(String password) {
+        MutableLiveData<AuthResult> result = new MutableLiveData<>();
+        AuthService.DeactivateRequest request = new AuthService.DeactivateRequest(password);
+        
+        authService.deactivate(request).enqueue(new Callback<BaseResponse<Object>>() {
+            @Override
+            public void onResponse(@NonNull Call<BaseResponse<Object>> call, @NonNull Response<BaseResponse<Object>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    BaseResponse<Object> baseResponse = response.body();
+                    if (baseResponse.isSuccess()) {
+                        // 注销成功后，执行本地登出
+                        performLocalLogout(new MutableLiveData<>());
+                        result.setValue(new AuthResult(true, "账号注销申请已提交", null));
+                    } else {
+                        result.setValue(new AuthResult(false, baseResponse.getMessage(), null));
+                    }
+                } else {
+                    result.setValue(new AuthResult(false, "注销请求失败，请稍后重试", null));
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<BaseResponse<Object>> call, @NonNull Throwable t) {
+                result.setValue(new AuthResult(false, "网络请求失败", null));
+            }
+        });
+        
         return result;
     }
 
@@ -158,9 +250,10 @@ public class AuthRepositoryImpl implements AuthRepository {
         // 检查是否有保存的凭据且未过期（7天内有效）
         if (SecurePreferences.isRememberMe() && !SecurePreferences.isCredentialsExpired()) {
             String username = SecurePreferences.getUsername();
-            if (username != null) {
-                // 创建一个临时用户对象
-                User user = new User(0, username);
+            long userId = SecurePreferences.getUserId();
+            if (username != null && userId > 0) {
+                // 创建一个包含真实ID的用户对象
+                User user = new User(userId, username);
                 return new AuthResult(true, "使用保存的凭据", user);
             }
         }

@@ -3,216 +3,429 @@ package com.example.greenfinance.presentation.home.viewmodel;
 import android.util.Log;
 
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
-import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.Transformations;
 
 import com.example.greenfinance.R;
+import com.example.greenfinance.common.util.BillDateGroupUtil;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.Budget;
+import com.example.greenfinance.data.model.FinancialAdvice;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
-import com.example.greenfinance.data.repository.BillRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.BudgetRepositoryImpl;
+import com.example.greenfinance.data.repository.AiRepository;
+import com.example.greenfinance.data.repository.BillRepository;
+import com.example.greenfinance.data.repository.BudgetRepository;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-public class HomeViewModel extends ViewModel {
+import com.example.greenfinance.presentation.common.BaseViewModel;
+import android.app.Application;
+import androidx.annotation.NonNull;
+
+public class HomeViewModel extends BaseViewModel {
     private static final String TAG = "HomeViewModel";
+
+    private final BillRepository billRepository;
+    private final BudgetRepository budgetRepository;
+    private final AiRepository aiRepository;
     
-    private MutableLiveData<String> todayExpense = new MutableLiveData<>();
-    private MutableLiveData<String> monthExpense = new MutableLiveData<>();
-    private MutableLiveData<String> monthIncome = new MutableLiveData<>();
-    private MutableLiveData<String> remainingBudget = new MutableLiveData<>();
-    private MutableLiveData<Integer> budgetProgress = new MutableLiveData<>();
-    private MutableLiveData<Integer> budgetProgressColor = new MutableLiveData<>();
-    private MutableLiveData<String> budgetUsageText = new MutableLiveData<>();
-    private MutableLiveData<Boolean> hasBudget = new MutableLiveData<>(); // 是否设置了预算
-    private MutableLiveData<Boolean> hasBills = new MutableLiveData<>(); // 是否有账单
+    private final MutableLiveData<String> searchQuery = new MutableLiveData<>("");
+
+    // UI Data
+    public final LiveData<String> todayExpense;
+    public final LiveData<String> monthExpense;
+    public final LiveData<String> monthIncome;
+    public final LiveData<Boolean> hasBills;
+    public final LiveData<String> adviceContent;
     
-    private BillRepositoryImpl billRepository;
+    // Bill List Data with State
+    private final MutableLiveData<List<Object>> _billItems = new MutableLiveData<>();
+    public final LiveData<List<Object>> billItems = _billItems;
     
-    public HomeViewModel() {
-        billRepository = BillRepositoryImpl.getInstance();
-        // 初始化数据
-        initData();
+    private final MutableLiveData<Boolean> _empty = new MutableLiveData<>(false);
+    public final LiveData<Boolean> empty = _empty;
+
+    private final MutableLiveData<Boolean> _budgetLoading = new MutableLiveData<>(false);
+    public final LiveData<Boolean> budgetLoading = _budgetLoading;
+
+    private final MutableLiveData<String> _budgetError = new MutableLiveData<>();
+    public final LiveData<String> budgetError = _budgetError;
+
+    // Budget related
+    private final LiveData<BigDecimal> monthExpenseAmount;
+    private final LiveData<Budget> budgetData;
+    
+    private final MediatorLiveData<String> remainingBudget = new MediatorLiveData<>();
+    private final MediatorLiveData<Integer> budgetProgress = new MediatorLiveData<>();
+    private final MediatorLiveData<Integer> budgetProgressColor = new MediatorLiveData<>();
+    private final MediatorLiveData<String> budgetUsageText = new MediatorLiveData<>();
+    private final MediatorLiveData<Boolean> hasBudget = new MediatorLiveData<>();
+
+    private final MutableLiveData<Boolean> refreshTrigger = new MutableLiveData<>();
+
+    public HomeViewModel(@NonNull Application application) {
+        this(application, BillRepositoryImpl.getInstance(), BudgetRepositoryImpl.getInstance(), AiRepositoryImpl.getInstance());
     }
     
-    private void initData() {
-        loadRealData();
+    public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository) {
+        this(application, billRepository, budgetRepository, AiRepositoryImpl.getInstance());
     }
-    
-    /**
-     * 加载真实数据
-     */
-    private void loadRealData() {
-        // 获取今日支出
-        loadTodayExpense();
+
+    public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository, AiRepository aiRepository) {
+        super(application);
+        this.billRepository = billRepository;
+        this.budgetRepository = budgetRepository;
+        this.aiRepository = aiRepository;
+
+        // Today Expense
+        todayExpense = Transformations.switchMap(refreshTrigger, trigger -> {
+            String[] times = getTodayRange();
+            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
+                BigDecimal total = BigDecimal.ZERO;
+                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
+                    for (Bill bill : response.getData().getRecords()) {
+                        total = total.add(bill.getAmount());
+                    }
+                }
+                return "¥" + total.setScale(2, BigDecimal.ROUND_HALF_UP).toString();
+            });
+        });
+
+        // Month Expense Source (Raw Amount)
+        monthExpenseAmount = Transformations.switchMap(refreshTrigger, trigger -> {
+            String[] times = getMonthRange();
+            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
+                BigDecimal total = BigDecimal.ZERO;
+                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
+                    for (Bill bill : response.getData().getRecords()) {
+                        total = total.add(bill.getAmount());
+                    }
+                }
+                return total;
+            });
+        });
+
+        // Month Expense String
+        monthExpense = Transformations.map(monthExpenseAmount, amount -> "¥" + amount.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+
+        // Month Income
+        monthIncome = Transformations.switchMap(refreshTrigger, trigger -> {
+            String[] times = getMonthRange();
+            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 1), response -> {
+                BigDecimal total = BigDecimal.ZERO;
+                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
+                    for (Bill bill : response.getData().getRecords()) {
+                        total = total.add(bill.getAmount());
+                    }
+                }
+                return "¥" + total.setScale(2, BigDecimal.ROUND_HALF_UP).toString();
+            });
+        });
+
+        // Has Bills
+        hasBills = Transformations.switchMap(refreshTrigger, trigger -> 
+            Transformations.map(billRepository.getBillList(1, 1, null, null, null, null, null), response -> 
+                response != null && response.isSuccess() && response.getData() != null && response.getData().getTotal() > 0
+            )
+        );
+
+        adviceContent = Transformations.switchMap(refreshTrigger, trigger ->
+                Transformations.map(aiRepository.getFinancialAdvice(), response -> {
+                    if (response != null && response.isSuccess() && response.getData() != null) {
+                        FinancialAdvice advice = response.getData();
+                        return advice.getContent();
+                    }
+                    return null;
+                })
+        );
+
+        // Budget Data
+        budgetData = Transformations.switchMap(refreshTrigger, trigger -> {
+            Calendar calendar = Calendar.getInstance();
+            _budgetLoading.postValue(true);
+            _budgetError.postValue(null);
+            return Transformations.map(budgetRepository.getBudget(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH) + 1), response -> {
+                _budgetLoading.postValue(false);
+                if (response != null && response.isSuccess()) {
+                    return response.getData();
+                }
+                String msg = response != null ? response.getMessage() : null;
+                if (msg == null || msg.trim().isEmpty()) {
+                    msg = "预算加载失败";
+                }
+                _budgetError.postValue(msg);
+                return null;
+            });
+        });
+
+        // Setup Budget Mediators
+        setupBudgetMediators();
+
+        // Initial Load
+        refresh();
+    }
+
+    public void refresh() {
+        refreshTrigger.setValue(true);
+        loadFullBillList();
+    }
+
+    public LiveData<BaseResponse<Void>> deleteBills(List<Long> ids) {
+        MutableLiveData<BaseResponse<Void>> liveData = new MutableLiveData<>();
+        if (ids == null || ids.isEmpty()) {
+            BaseResponse<Void> error = new BaseResponse<>();
+            error.setSuccess(false);
+            error.setMessage("请选择要删除的账单");
+            liveData.setValue(error);
+            return liveData;
+        }
+        _loading.setValue(true);
+        _error.setValue(null);
+        deleteBillsSequential(ids, 0, liveData);
+        return liveData;
+    }
+
+    private void deleteBillsSequential(List<Long> ids, int index, MutableLiveData<BaseResponse<Void>> liveData) {
+        if (index >= ids.size()) {
+            _loading.setValue(false);
+            BaseResponse<Void> ok = new BaseResponse<>();
+            ok.setSuccess(true);
+            ok.setMessage("删除成功");
+            liveData.setValue(ok);
+            refresh();
+            return;
+        }
+        Long id = ids.get(index);
+        if (id == null || id <= 0) {
+            deleteBillsSequential(ids, index + 1, liveData);
+            return;
+        }
+        observeOnce(billRepository.deleteBill(id), response -> {
+            if (response != null && response.isSuccess()) {
+                deleteBillsSequential(ids, index + 1, liveData);
+                return;
+            }
+            _loading.setValue(false);
+            BaseResponse<Void> error = new BaseResponse<>();
+            error.setSuccess(false);
+            error.setMessage(response != null && response.getMessage() != null ? response.getMessage() : "删除失败，请重试");
+            liveData.setValue(error);
+            _error.setValue(error.getMessage());
+        });
+    }
+
+    private void loadFullBillList() {
+        String q = searchQuery.getValue();
+        if (q != null) {
+            q = q.trim();
+        }
+        if (q != null && q.isEmpty()) {
+            q = null;
+        }
+
+        _loading.setValue(true);
+        _error.setValue(null);
+        _empty.setValue(false);
+
+        LiveData<BaseResponse<BillListResponse>> call;
+        if (q == null) {
+            // No search query, fetch regular list
+            call = billRepository.getBillList(1, 20, null, null, null, null, null);
+        } else {
+            // Search mode: use /bills/search endpoint with keyword
+            BigDecimal amount = null;
+            try {
+                amount = new BigDecimal(q);
+            } catch (Exception ignored) {
+            }
+            call = billRepository.searchBills(1, 50, q, q, q, amount, amount, amount);
+        }
+
+        observeOnce(call, response -> {
+            _loading.setValue(false);
+            if (response != null && response.isSuccess() && response.getData() != null) {
+                List<Bill> records = response.getData().getRecords();
+                if (records == null || records.isEmpty()) {
+                    _billItems.setValue(new ArrayList<>());
+                    _empty.setValue(true);
+                } else {
+                    // Process UTF-8 and group
+                    for (Bill bill : records) {
+                        decodeUTF8(bill);
+                    }
+                    _billItems.setValue(BillDateGroupUtil.groupBillsByDate(records));
+                    _empty.setValue(false);
+                }
+            } else {
+                _billItems.setValue(new ArrayList<>());
+                _empty.setValue(true);
+                _error.setValue("账单数据加载失败，请检查网络");
+            }
+        });
+    }
+
+    private void decodeUTF8(Bill bill) {
+        try {
+            if (bill.getMerchant() != null) {
+                bill.setMerchant(java.net.URLDecoder.decode(bill.getMerchant(), "UTF-8"));
+            }
+            if (bill.getRemark() != null) {
+                bill.setRemark(java.net.URLDecoder.decode(bill.getRemark(), "UTF-8"));
+            }
+            if (bill.getCategoryName() != null) {
+                bill.setCategoryName(java.net.URLDecoder.decode(bill.getCategoryName(), "UTF-8"));
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Error decoding UTF-8", e);
+        }
+    }
+
+    private void setupBudgetMediators() {
+        // Observer for both budget and expense to update all budget UI fields
+        androidx.lifecycle.Observer<Object> updateBudgetUI = trigger -> {
+            Budget budget = budgetData.getValue();
+
+            BigDecimal expense = monthExpenseAmount.getValue();
+            if (expense == null) {
+                expense = BigDecimal.ZERO;
+            }
+            if (budget != null && budget.getUsedAmount() != null) {
+                expense = BigDecimal.valueOf(budget.getUsedAmount());
+            }
+            
+            BigDecimal budgetAmount = BigDecimal.ZERO;
+            if (budget != null && budget.getAmount() != null) {
+                budgetAmount = BigDecimal.valueOf(budget.getAmount());
+            }
+            
+            boolean isBudgetSet = budgetAmount.compareTo(BigDecimal.ZERO) > 0;
+            hasBudget.setValue(isBudgetSet);
+
+            if (isBudgetSet) {
+                BigDecimal remaining;
+                if (budget != null && budget.getRemainingAmount() != null) {
+                    remaining = BigDecimal.valueOf(budget.getRemainingAmount());
+                } else {
+                    remaining = budgetAmount.subtract(expense);
+                }
+                
+                remainingBudget.setValue("¥" + remaining.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+                
+                int progress;
+                if (budget != null && budget.getUsageRate() != null) {
+                    progress = new BigDecimal(budget.getUsageRate()).setScale(0, BigDecimal.ROUND_HALF_UP).intValue();
+                } else {
+                    progress = expense.multiply(new BigDecimal("100")).divide(budgetAmount, 0, BigDecimal.ROUND_HALF_UP).intValue();
+                }
+                budgetProgress.setValue(progress);
+                
+                int colorRes = progress < 80 ? R.color.budget_sufficient : 
+                              progress < 100 ? R.color.budget_warning : R.color.budget_exceeded;
+                budgetProgressColor.setValue(colorRes);
+                
+                budgetUsageText.setValue("¥" + expense.setScale(2, BigDecimal.ROUND_HALF_UP).toString() + "/" + "¥" + budgetAmount.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+            } else {
+                remainingBudget.setValue("¥0.00");
+                budgetProgress.setValue(0);
+                budgetProgressColor.setValue(R.color.budget_sufficient);
+                budgetUsageText.setValue("请先设置预算");
+            }
+        };
+
+        remainingBudget.addSource(monthExpenseAmount, updateBudgetUI);
+        remainingBudget.addSource(budgetData, updateBudgetUI);
         
-        // 获取本月支出和收入
-        loadMonthData();
+        budgetProgress.addSource(monthExpenseAmount, updateBudgetUI);
+        budgetProgress.addSource(budgetData, updateBudgetUI);
         
-        // 检查是否有账单
-        checkIfHasBills();
+        budgetProgressColor.addSource(monthExpenseAmount, updateBudgetUI);
+        budgetProgressColor.addSource(budgetData, updateBudgetUI);
+        
+        budgetUsageText.addSource(monthExpenseAmount, updateBudgetUI);
+        budgetUsageText.addSource(budgetData, updateBudgetUI);
+        
+        hasBudget.addSource(monthExpenseAmount, updateBudgetUI);
+        hasBudget.addSource(budgetData, updateBudgetUI);
     }
-    
-    /**
-     * 获取今日支出
-     */
-    private void loadTodayExpense() {
-        // 获取今天的开始和结束时间
+
+    public void loadRealData() {
+        refresh();
+    }
+
+    public void setSearchQuery(String query) {
+        searchQuery.setValue(query);
+        loadFullBillList();
+    }
+
+    private String[] getTodayRange() {
         Calendar calendar = Calendar.getInstance();
         calendar.set(Calendar.HOUR_OF_DAY, 0);
         calendar.set(Calendar.MINUTE, 0);
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
-        String startTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
+        String start = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
         
         calendar.set(Calendar.HOUR_OF_DAY, 23);
         calendar.set(Calendar.MINUTE, 59);
         calendar.set(Calendar.SECOND, 59);
         calendar.set(Calendar.MILLISECOND, 999);
-        String endTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        
-        // 获取今日支出数据 (type=1表示支出)
-        billRepository.getBillList(1, 100, startTime, endTime, null, null, 1)
-                .observeForever(response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null && response.getData().getList() != null) {
-                        List<Bill> bills = response.getData().getList();
-                        BigDecimal total = BigDecimal.ZERO;
-                        for (Bill bill : bills) {
-                            total = total.add(bill.getAmount());
-                        }
-                        todayExpense.postValue("¥" + total.toString());
-                    } else {
-                        todayExpense.postValue("¥0.00");
-                        Log.e(TAG, "获取今日支出失败");
-                    }
-                });
+        String end = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
+        return new String[]{start, end};
     }
-    
-    /**
-     * 获取本月支出和收入
-     */
-    private void loadMonthData() {
-        // 获取本月的开始和结束时间
+
+    private String[] getMonthRange() {
         Calendar calendar = Calendar.getInstance();
         calendar.set(Calendar.DAY_OF_MONTH, 1);
         calendar.set(Calendar.HOUR_OF_DAY, 0);
         calendar.set(Calendar.MINUTE, 0);
         calendar.set(Calendar.SECOND, 0);
         calendar.set(Calendar.MILLISECOND, 0);
-        String startTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
+        String start = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
         
         calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH));
         calendar.set(Calendar.HOUR_OF_DAY, 23);
         calendar.set(Calendar.MINUTE, 59);
         calendar.set(Calendar.SECOND, 59);
         calendar.set(Calendar.MILLISECOND, 999);
-        String endTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        
-        // 获取本月支出数据 (type=1表示支出)
-        billRepository.getBillList(1, 100, startTime, endTime, null, null, 1)
-                .observeForever(response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null && response.getData().getList() != null) {
-                        List<Bill> bills = response.getData().getList();
-                        BigDecimal total = BigDecimal.ZERO;
-                        for (Bill bill : bills) {
-                            total = total.add(bill.getAmount());
-                        }
-                        monthExpense.postValue("¥" + total.toString());
-                        
-                        // 更新预算相关信息
-                        updateBudgetData(total);
-                    } else {
-                        monthExpense.postValue("¥0.00");
-                        Log.e(TAG, "获取本月支出失败");
-                        // 即使获取失败，也更新预算数据
-                        updateBudgetData(BigDecimal.ZERO);
-                    }
-                });
-        
-        // 获取本月收入数据 (type=2表示收入)
-        billRepository.getBillList(1, 100, startTime, endTime, null, null, 2)
-                .observeForever(response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null && response.getData().getList() != null) {
-                        List<Bill> bills = response.getData().getList();
-                        BigDecimal total = BigDecimal.ZERO;
-                        for (Bill bill : bills) {
-                            total = total.add(bill.getAmount());
-                        }
-                        monthIncome.postValue("¥" + total.toString());
-                    } else {
-                        monthIncome.postValue("¥0.00");
-                        Log.e(TAG, "获取本月收入失败");
-                    }
-                });
-    }
-    
-    /**
-     * 检查是否有账单
-     */
-    private void checkIfHasBills() {
-        billRepository.getBillList(1, 1, null, null, null, null, null)
-                .observeForever(response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null) {
-                        hasBills.postValue(response.getData().getTotal() > 0);
-                    } else {
-                        hasBills.postValue(false);
-                    }
-                });
-    }
-    
-    /**
-     * 更新预算数据
-     * @param monthExpense 本月支出
-     */
-    private void updateBudgetData(BigDecimal monthExpense) {
-        // 示例数据，实际应该从服务器获取用户设置的预算
-        // 这里假设用户预算为5000元
-        BigDecimal budget = new BigDecimal("5000.00");
-        
-        // 检查是否设置了预算（这里简单地假设如果预算大于0就表示已设置）
-        boolean isBudgetSet = budget.compareTo(BigDecimal.ZERO) > 0;
-        hasBudget.postValue(isBudgetSet);
-        
-        if (isBudgetSet) {
-            BigDecimal remaining = budget.subtract(monthExpense);
-            
-            remainingBudget.postValue("¥" + remaining.toString());
-            
-            // 计算预算进度
-            int progress = budget.compareTo(BigDecimal.ZERO) > 0 ? 
-                    monthExpense.multiply(new BigDecimal("100")).divide(budget, 0, BigDecimal.ROUND_HALF_UP).intValue() : 0;
-            budgetProgress.postValue(progress);
-            
-            // 设置预算进度条颜色
-            int colorRes = progress < 80 ? R.color.budget_sufficient : 
-                          progress < 100 ? R.color.budget_warning : R.color.budget_exceeded;
-            budgetProgressColor.postValue(colorRes);
-            
-            // 设置预算使用文本
-            budgetUsageText.postValue("¥" + monthExpense.toString() + "/" + "¥" + budget.toString());
-        } else {
-            // 没有设置预算
-            remainingBudget.postValue("¥0.00");
-            budgetProgress.postValue(0);
-            budgetProgressColor.postValue(R.color.budget_sufficient);
-            budgetUsageText.postValue("请先设置预算");
-        }
+        String end = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
+        return new String[]{start, end};
     }
     
     public LiveData<String> getTodayExpense() { return todayExpense; }
     public LiveData<String> getMonthExpense() { return monthExpense; }
     public LiveData<String> getMonthIncome() { return monthIncome; }
+    public LiveData<Boolean> getHasBills() { return hasBills; }
+    public LiveData<String> getAdviceContent() { return adviceContent; }
     public LiveData<String> getRemainingBudget() { return remainingBudget; }
     public LiveData<Integer> getBudgetProgress() { return budgetProgress; }
-    public int getBudgetProgressColor() { return budgetProgressColor.getValue() != null ? budgetProgressColor.getValue() : R.color.budget_sufficient; }
+    public LiveData<Integer> getBudgetProgressColor() { return budgetProgressColor; }
     public LiveData<String> getBudgetUsageText() { return budgetUsageText; }
     public LiveData<Boolean> getHasBudget() { return hasBudget; }
-    public LiveData<Boolean> getHasBills() { return hasBills; }
-    
-    // TODO: 添加业务逻辑方法
+
+    public static class Factory implements androidx.lifecycle.ViewModelProvider.Factory {
+        private final Application application;
+
+        public Factory(Application application) {
+            this.application = application;
+        }
+
+        @NonNull
+        @Override
+        public <T extends androidx.lifecycle.ViewModel> T create(@NonNull Class<T> modelClass) {
+            if (modelClass.isAssignableFrom(HomeViewModel.class)) {
+                return (T) new HomeViewModel(application);
+            }
+            throw new IllegalArgumentException("Unknown ViewModel class");
+        }
+    }
 }

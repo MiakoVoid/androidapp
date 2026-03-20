@@ -1,24 +1,50 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingTop="4dp"
-    android:paddingBottom="4dp">
+   android:layout_width="match_parent"
+   android:layout_height="wrap_content"
+   android:orientation="vertical"
+   android:paddingTop="4dp"
+   android:paddingBottom="4dp">
 
-    <TextView
-        android:id="@+id/tv_header_date"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="10月25日 星期三"
-        android:textColor="@color/text_primary"
-        android:textSize="14sp"
-        android:textStyle="bold" />
+    <LinearLayout
+       android:layout_width="match_parent"
+       android:layout_height="wrap_content"
+       android:orientation="horizontal"
+       android:gravity="center_vertical">
+
+        <TextView
+           android:id="@+id/tv_header_date"
+           android:layout_width="0dp"
+           android:layout_height="wrap_content"
+           android:layout_weight="1"
+           android:text="10 月 25 日 星期三"
+           android:textColor="@color/text_primary"
+            android:textStyle="bold"
+           android:textSize="14sp" />
+
+        <TextView
+           android:id="@+id/tv_header_income"
+           android:layout_width="wrap_content"
+           android:layout_height="wrap_content"
+           android:layout_marginEnd="12dp"
+           android:text="收：¥0.00"
+           android:textColor="@color/income_color"
+           android:textSize="14sp" />
+
+        <TextView
+           android:id="@+id/tv_header_expense"
+           android:layout_width="wrap_content"
+           android:layout_height="wrap_content"
+           android:text="支：¥0.00"
+           android:textColor="@color/expense_color"
+           android:textSize="14sp" />
+
+    </LinearLayout>
 
     <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:layout_marginTop="4dp"
-        android:background="@color/border_color" />
+       android:layout_width="match_parent"
+       android:layout_height="1dp"
+       android:layout_marginTop="4dp"
+       android:background="@color/border_color" />
 
 </LinearLayout>

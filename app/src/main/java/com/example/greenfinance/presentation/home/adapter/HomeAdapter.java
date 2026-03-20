@@ -30,14 +30,50 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private final List<Object> items = new ArrayList<>();
     private HeaderData headerData;
     private OnHeaderButtonClickListener headerButtonClickListener;
+    private OnBillClickListener billClickListener;
     private boolean hasBills = true; // 默认有账单数据
+    private boolean isSelectionMode = false;
+    private final java.util.Set<Long> selectedIds = new java.util.HashSet<>();
 
     public interface OnHeaderButtonClickListener {
         void onManageBudgetClick();
     }
 
-    public HomeAdapter(OnHeaderButtonClickListener listener) {
+    public interface OnBillClickListener {
+        void onBillClick(Bill bill);
+        void onBillLongClick(Bill bill);
+    }
+
+    public HomeAdapter(OnHeaderButtonClickListener listener, OnBillClickListener billClickListener) {
         this.headerButtonClickListener = listener;
+        this.billClickListener = billClickListener;
+    }
+
+    public void setSelectionMode(boolean mode) {
+        if (this.isSelectionMode != mode) {
+            this.isSelectionMode = mode;
+            if (!mode) {
+                selectedIds.clear();
+            }
+            notifyDataSetChanged();
+        }
+    }
+
+    public boolean isSelectionMode() {
+        return isSelectionMode;
+    }
+
+    public void toggleSelection(long billId) {
+        if (selectedIds.contains(billId)) {
+            selectedIds.remove(billId);
+        } else {
+            selectedIds.add(billId);
+        }
+        notifyDataSetChanged();
+    }
+
+    public List<Long> getSelectedIds() {
+        return new ArrayList<>(selectedIds);
     }
 
     public void setHeaderData(HeaderData headerData) {
@@ -48,6 +84,17 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     public void setHasBills(boolean hasBills) {
         this.hasBills = hasBills;
         updateItems();
+    }
+
+    public void setItems(List<Object> groupedItems) {
+        items.clear();
+        items.add(headerData != null ? headerData : createDefaultHeaderData());
+        if (groupedItems.isEmpty()) {
+            items.add(new EmptyStateData("暂无账单", "请开始记账"));
+        } else {
+            items.addAll(groupedItems);
+        }
+        notifyDataSetChanged();
     }
 
     public void setBills(List<Bill> bills) {
@@ -139,7 +186,22 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         } else if (holder instanceof EmptyStateViewHolder) {
             ((EmptyStateViewHolder) holder).bind((EmptyStateData) item);
         } else if (holder instanceof BillAdapter.BillViewHolder) {
-            ((BillAdapter.BillViewHolder) holder).bind((Bill) item);
+            Bill bill = (Bill) item;
+            ((BillAdapter.BillViewHolder) holder).bind(
+                    bill,
+                    bill1 -> {
+                        if (billClickListener != null) {
+                            billClickListener.onBillClick(bill1);
+                        }
+                    },
+                    bill1 -> {
+                        if (billClickListener != null) {
+                            billClickListener.onBillLongClick(bill1);
+                        }
+                    },
+                    isSelectionMode,
+                    selectedIds.contains(bill.getId())
+            );
         }
     }
 

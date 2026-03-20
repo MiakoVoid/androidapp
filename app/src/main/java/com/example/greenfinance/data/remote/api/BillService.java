@@ -4,14 +4,17 @@ import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 
-import java.util.List;
+import java.math.BigDecimal;
+import java.util.Map;
 
 import retrofit2.Call;
+import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.PUT;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
-import retrofit2.http.Body;
 
 public interface BillService {
     /**
@@ -37,6 +40,30 @@ public interface BillService {
     );
 
     /**
+     * 模糊查询账单
+     * @param page 页码
+     * @param size 每页条数
+     * @param keyword 搜索关键字
+     * @param remark 备注
+     * @param merchant 商户名
+     * @param originalAmount 原始金额
+     * @param refundAmount 退款金额
+     * @param amount 实际金额
+     * @return 账单列表响应
+     */
+    @GET("bills/search")
+    Call<BaseResponse<BillListResponse>> searchBills(
+            @Query("page") int page,
+            @Query("size") int size,
+            @Query("keyword") String keyword,
+            @Query("remark") String remark,
+            @Query("merchant") String merchant,
+            @Query("originalAmount") BigDecimal originalAmount,
+            @Query("refundAmount") BigDecimal refundAmount,
+            @Query("amount") BigDecimal amount
+    );
+
+    /**
      * 获取账单详情
      * @param id 账单ID
      * @return 账单详情响应
@@ -51,4 +78,23 @@ public interface BillService {
      */
     @POST("bills/add")
     Call<BaseResponse<Bill>> createBill(@Body Bill bill);
+
+    /**
+     * 更新账单
+     * @param bill 账单对象
+     * @return 更新结果
+     */
+    @PUT("bills/update")
+    Call<BaseResponse<Bill>> updateBill(@Body Bill bill);
+    
+    /**
+     * 删除账单
+     * @param id 账单ID
+     * @return 删除结果
+     */
+    @DELETE("bills/{id}")
+    Call<BaseResponse<Object>> deleteBill(@Path("id") long id);
+
+    @GET("bills/statistics")
+    Call<BaseResponse<Map<String, BigDecimal>>> getBillStatistics();
 }

@@ -190,6 +190,7 @@ public class LoginActivity extends AppCompatActivity {
                     Log.e(TAG, "Error handling login result", e);
                     binding.loginButton.setText("登录");
                     binding.loginButton.setEnabled(true);
+                    binding.loadingIndicator.setVisibility(android.view.View.GONE);
                     // 如果之前有token过期提示，再次显示
                     if (isTokenExpired) {
                         Toast.makeText(LoginActivity.this, "登录状态已过期，请重新登录", Toast.LENGTH_LONG).show();

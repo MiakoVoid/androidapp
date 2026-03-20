@@ -5,14 +5,16 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.Transformations;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.Category;
-import com.example.greenfinance.data.repository.BillRepositoryImpl;
-import com.example.greenfinance.data.repository.CategoryRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.CategoryRepositoryImpl;
 
 import java.math.BigDecimal;
 import java.util.Calendar;
@@ -40,31 +42,78 @@ public class ManualBillingViewModel extends AndroidViewModel {
     private final MutableLiveData<Calendar> selectedDate = new MutableLiveData<>(Calendar.getInstance());
 
     // 分类数据
-    private final MutableLiveData<List<Category>> categories = new MutableLiveData<>();
+    // 使用MediatorLiveData来处理分类加载和自动选中逻辑
+    public final MediatorLiveData<List<Category>> categories = new MediatorLiveData<>();
+
     private final MutableLiveData<Category> selectedCategory = new MutableLiveData<>();
     private final MutableLiveData<Category.SubCategory> selectedSubCategory = new MutableLiveData<>();
+
+    // 待恢复的选中状态（用于从Bill填充数据时）
+    private Long pendingCategoryId;
+    private Long pendingSubCategoryId;
 
     // 商户、备注、订单号
     private final MutableLiveData<String> merchant = new MutableLiveData<>("");
     private final MutableLiveData<String> remark = new MutableLiveData<>("");
     private final MutableLiveData<String> orderNumber = new MutableLiveData<>("");
 
-    // 保存状态
-    private final MutableLiveData<Boolean> saveSuccess = new MutableLiveData<>();
+    // 退款金额 - 已移除
+    // private final MutableLiveData<BigDecimal> refundAmount = new MutableLiveData<>(BigDecimal.ZERO);
+
+    // 错误信息
+    private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
+
+    // 保存触发器
+    private final MutableLiveData<Bill> saveTrigger = new MutableLiveData<>();
+    
+    // 保存结果
+    public final LiveData<Boolean> saveResult;
     
     // 计算结果显示状态
     private final MutableLiveData<Boolean> showResult = new MutableLiveData<>(false);
 
     public ManualBillingViewModel(@NonNull Application application) {
         super(application);
-        categoryRepository = CategoryRepositoryImpl.getInstance();
+        categoryRepository = CategoryRepositoryImpl.getInstance(application);
         billRepository = BillRepositoryImpl.getInstance();
-        loadCategories();
+        
+        // 配置分类加载逻辑
+        LiveData<List<Category>> source = Transformations.switchMap(isExpense, expense -> {
+            return Transformations.map(categoryRepository.getCategories(expense ? 1 : 2), response -> {
+                if (response != null && response.isSuccess()) {
+                    return response.getData();
+                }
+                return null;
+            });
+        });
+        
+        categories.addSource(source, list -> {
+            categories.setValue(list);
+            if (list != null) {
+                trySelectPendingCategory(list);
+            }
+        });
+
+        // 配置保存结果逻辑
+        saveResult = Transformations.switchMap(saveTrigger, bill -> {
+            return Transformations.map(billRepository.saveBill(bill), response -> {
+                boolean success = response != null && response.isSuccess();
+                if (!success) {
+                    errorMessage.setValue(response != null && response.getMessage() != null ? 
+                            response.getMessage() : "保存失败，请重试");
+                }
+                return success;
+            });
+        });
     }
 
     // Getter方法
     public LiveData<Boolean> getIsExpense() {
         return isExpense;
+    }
+
+    public LiveData<String> getErrorMessage() {
+        return errorMessage;
     }
 
     public LiveData<String> getAmountDisplay() {
@@ -99,9 +148,13 @@ public class ManualBillingViewModel extends AndroidViewModel {
         return orderNumber;
     }
 
+    // public LiveData<BigDecimal> getRefundAmount() {
+    //    return refundAmount;
+    // }
+
     // 保存状态的Getter方法
     public LiveData<Boolean> getSaveSuccess() {
-        return saveSuccess;
+        return saveResult;
     }
     
     // 计算结果显示状态的Getter方法
@@ -113,7 +166,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
     public void setIsExpense(boolean expense) {
         if (isExpense.getValue() != expense) {
             isExpense.setValue(expense);
-            loadCategories(); // 切换收支类型时重新加载分类
+            // loadCategories(); // switchMap会自动响应变化
         }
     }
 
@@ -130,6 +183,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
     public void setSelectedSubCategory(Category.SubCategory subCategory) {
         selectedSubCategory.setValue(subCategory);
         // 查找并设置对应的主分类
+        // 注意：这里categories变成了LiveData，需要使用getValue()
         if (categories.getValue() != null) {
             for (Category category : categories.getValue()) {
                 if (category.getId() == subCategory.getCategoryId()) {
@@ -152,9 +206,14 @@ public class ManualBillingViewModel extends AndroidViewModel {
         this.orderNumber.setValue(orderNumber);
     }
 
+    // public void setRefundAmount(BigDecimal amount) {
+    //    this.refundAmount.setValue(amount);
+    // }
+
     /**
-     * 加载分类数据
+     * 移除旧的loadCategories方法
      */
+    /*
     private void loadCategories() {
         Boolean expense = isExpense.getValue();
         if (expense != null) {
@@ -165,6 +224,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
             });
         }
     }
+    */
 
     /**
      * 切换到支出类型
@@ -519,6 +579,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
         merchant.setValue("");
         remark.setValue("");
         orderNumber.setValue("");
+        // refundAmount.setValue(BigDecimal.ZERO);
         showResult.setValue(false);
     }
 
@@ -566,25 +627,29 @@ public class ManualBillingViewModel extends AndroidViewModel {
     public Bill createBill() {
         Bill bill = new Bill();
 
-        BigDecimal amount = calculateExpression();
+        BigDecimal original = calculateExpression();
+        BigDecimal refund = BigDecimal.ZERO; // 已移除退款功能
+        BigDecimal finalAmount = original.subtract(refund);
 
-        bill.setAmount(amount);
-        bill.setOriginalAmount(amount);
-        bill.setRefundAmount(BigDecimal.ZERO);
+        bill.setAmount(finalAmount);
+        bill.setOriginalAmount(original);
+        bill.setRefundAmount(refund);
 
         Boolean expense = isExpense.getValue();
-        bill.setType(expense != null && expense ? 1 : 2); // 1-支出，2-收入
+        bill.setType(expense != null && expense ? 2 : 1); // 1-收入，2-支出
 
         Category category = selectedCategory.getValue();
         if (category != null) {
             bill.setCategoryId(category.getId());
             bill.setCategoryName(category.getName());
+            bill.setCategoryIcon(category.getCategoryIcon());
         }
 
         Category.SubCategory subCategory = selectedSubCategory.getValue();
         if (subCategory != null) {
             bill.setSubCategoryId(subCategory.getId());
             bill.setSubCategoryName(subCategory.getName());
+            bill.setCategoryIcon(subCategory.getCategoryIcon());
         }
 
         bill.setMerchant(merchant.getValue());
@@ -602,28 +667,87 @@ public class ManualBillingViewModel extends AndroidViewModel {
     }
 
     /**
+     * 从Bill对象填充数据
+     * @param bill 账单对象
+     */
+    public void populateFromBill(Bill bill) {
+        if (bill == null) return;
+
+        // Set amount
+        if (bill.getAmount() != null) {
+            amountBuilder.setValue(new StringBuilder(bill.getAmount().toString()));
+            expressionBuilder.setValue(new StringBuilder());
+            updateAmountDisplay();
+        }
+
+        // Set type
+        setIsExpense(bill.getType() == 1);
+
+        // Set merchant, remark, etc.
+        if (bill.getMerchant() != null) merchant.setValue(bill.getMerchant());
+        if (bill.getRemark() != null) remark.setValue(bill.getRemark());
+        if (bill.getOrderNumber() != null) orderNumber.setValue(bill.getOrderNumber());
+        
+        // if (bill.getRefundAmount() != null) refundAmount.setValue(bill.getRefundAmount());
+        // Set date
+        if (bill.getBillTime() != null) {
+            Calendar calendar = Calendar.getInstance();
+            calendar.setTime(bill.getBillTime());
+            selectedDate.setValue(calendar);
+        }
+        
+        // 设置待选中的分类ID
+        this.pendingCategoryId = bill.getCategoryId();
+        this.pendingSubCategoryId = bill.getSubCategoryId();
+        
+        // 尝试立即选中（如果分类已加载）
+        if (categories.getValue() != null) {
+            trySelectPendingCategory(categories.getValue());
+        }
+    }
+    
+    /**
+     * 尝试根据pending ID选中分类
+     */
+    private void trySelectPendingCategory(List<Category> categoryList) {
+        if (pendingCategoryId != null) {
+            for (Category c : categoryList) {
+                if (c.getId() == pendingCategoryId) {
+                    setSelectedCategory(c);
+                    if (pendingSubCategoryId != null && c.getSubCategories() != null) {
+                        for (Category.SubCategory sc : c.getSubCategories()) {
+                            if (sc.getId() == pendingSubCategoryId) {
+                                setSelectedSubCategory(sc);
+                                break;
+                            }
+                        }
+                    }
+                    // 清除pending状态，防止重复选中
+                    pendingCategoryId = null;
+                    pendingSubCategoryId = null;
+                    break;
+                }
+            }
+        }
+    }
+
+    /**
      * 保存账单
      */
     public void saveBill() {
         // 验证表单数据
         if (!canSelectCategory()) {
-            saveSuccess.setValue(false);
+            errorMessage.setValue("请选择分类");
             return;
         }
 
         if (!isAmountValid()) {
-            saveSuccess.setValue(false);
+            errorMessage.setValue("请输入有效的金额");
             return;
         }
 
         Bill bill = createBill();
-        billRepository.saveBill(bill).observeForever(response -> {
-            if (response != null && response.isSuccess()) {
-                saveSuccess.setValue(true);
-            } else {
-                saveSuccess.setValue(false);
-            }
-        });
+        saveTrigger.setValue(bill);
     }
 
     public static class Factory implements ViewModelProvider.Factory {

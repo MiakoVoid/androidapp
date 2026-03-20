@@ -26,4 +26,77 @@
         <item name="rippleColor">@color/primary_color_ripple</item>
     </style>
 
+    <style name="Widget.GreenFinance.BillItem.Card" parent="Widget.MaterialComponents.CardView">
+        <item name="cardBackgroundColor">@color/surface_variant</item>
+        <item name="cardCornerRadius">16dp</item>
+        <item name="cardElevation">0dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="strokeColor">@color/border_color</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.Category" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.Amount" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.Meta" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.Time" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">@color/text_hint</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.OriginalAmount" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">@color/original_price_color</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.RefundTag" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textColor">@color/refund_color</item>
+        <item name="android:textSize">10sp</item>
+    </style>
+
+    <style name="TextAppearance.GreenFinance.BillItem.Remark" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlayGreenFinanceCircle">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">50%</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Material3.Corner.Small" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Material3.Corner.Medium" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">12dp</item>
+    </style>
+
+    <style name="ShapeAppearanceOverlay.Material3.Corner.Large" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">16dp</item>
+    </style>
+
+    <style name="Widget.GreenFinance.PopupMenu" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@color/white</item>
+    </style>
+
+    <style name="ThemeOverlay.GreenFinance.Toolbar.Popup" parent="ThemeOverlay.Material3.Light">
+        <item name="popupMenuStyle">@style/Widget.GreenFinance.PopupMenu</item>
+    </style>
+
 </resources>

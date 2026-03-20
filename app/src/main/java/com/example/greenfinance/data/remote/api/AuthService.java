@@ -30,6 +30,29 @@ public interface AuthService {
     Call<BaseResponse<RegisterResponse>> register(@Body RegisterRequest registerRequest);
     
     /**
+     * 用户登出
+     * @return 登出响应
+     */
+    @POST("auth/logout")
+    Call<BaseResponse<Object>> logout();
+
+    /**
+     * 修改密码
+     * @param changePasswordRequest 修改密码请求体
+     * @return 修改密码响应
+     */
+    @POST("auth/change-password")
+    Call<BaseResponse<Object>> changePassword(@Body ChangePasswordRequest changePasswordRequest);
+
+    /**
+     * 注销账号
+     * @param password 验证密码请求体
+     * @return 注销账号响应
+     */
+    @POST("auth/deactivate")
+    Call<BaseResponse<Object>> deactivate(@Body DeactivateRequest password);
+    
+    /**
      * 登录请求体
      */
     @Data
@@ -41,7 +64,6 @@ public interface AuthService {
             this.username = username;
             this.password = password;
             this.rememberMe = rememberMe;
-
         }
     }
 
@@ -55,7 +77,30 @@ public interface AuthService {
         public RegisterRequest(String username, String password) {
             this.username = username;
             this.password = password;
+        }
+    }
 
+    /**
+     * 修改密码请求体
+     */
+    @Data
+    class ChangePasswordRequest {
+        private String oldPassword;
+        private String newPassword;
+        public ChangePasswordRequest(String oldPassword, String newPassword) {
+            this.oldPassword = oldPassword;
+            this.newPassword = newPassword;
+        }
+    }
+
+    /**
+     * 注销账号请求体
+     */
+    @Data
+    class DeactivateRequest {
+        private String password;
+        public DeactivateRequest(String password) {
+            this.password = password;
         }
     }
 }

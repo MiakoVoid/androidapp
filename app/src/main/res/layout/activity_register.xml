@@ -113,6 +113,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="@dimen/auth_button_height"
                     android:layout_marginBottom="@dimen/auth_input_margin_bottom"
+                    android:backgroundTint="@color/black"
+                    android:textColor="@color/white"
                     android:text="@string/register_button_text"
                     android:textSize="@dimen/auth_button_text_size"
                     app:cornerRadius="@dimen/auth_button_corner_radius" />

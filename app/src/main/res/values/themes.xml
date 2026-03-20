@@ -35,9 +35,9 @@
         <!-- Surface and background colors. -->
         <item name="colorSurface">@color/surface_color</item>
         <item name="colorOnSurface">@color/text_primary</item>
-        <item name="colorSurfaceVariant">@color/surface_variant</item>
+        <item name="colorSurfaceVariant">#F2F7F3</item>
         <item name="colorOnSurfaceVariant">@color/text_secondary</item>
-        <item name="android:colorBackground">@color/background_color</item>
+        <item name="android:colorBackground">#F2F7F3</item>
         <item name="colorOnBackground">@color/text_primary</item>
 
         <!-- Text colors. -->
@@ -57,6 +57,23 @@
         <item name="colorSurfaceInverse">@color/surface_color</item>
         <item name="colorOnSurfaceInverse">@color/text_primary</item>
         <item name="colorOutlineVariant">@color/border_color</item>
+    </style>
+
+    <style name="Theme.GreenFinance.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="colorPrimary">@color/primary_color</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSurface">@color/surface_color</item>
+        <item name="colorOnSurface">@color/text_primary</item>
+        <item name="colorSurfaceVariant">#F2F7F3</item>
+        <item name="colorOnSurfaceVariant">@color/text_secondary</item>
+        <item name="android:colorBackground">#F2F7F3</item>
+        <item name="colorOnBackground">@color/text_primary</item>
+        <item name="colorOutline">@color/border_color</item>
+    </style>
+
+    <style name="CalendarWeekDayText" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
     </style>
 
     <style name="FloatingActionButtonRounded" parent="">

@@ -1,36 +1,43 @@
 package com.example.greenfinance.presentation.bill.view;
 
 import android.app.DatePickerDialog;
+import android.app.TimePickerDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.greenfinance.R;
+import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.Category;
-import com.example.greenfinance.presentation.MainActivity;
+import com.example.greenfinance.data.remote.api.ApiClient;
+import com.example.greenfinance.data.repository.BillRepository;
 import com.example.greenfinance.presentation.bill.viewmodel.ManualBillingViewModel;
+import com.example.greenfinance.presentation.category.CategoryManagementActivity;
 import com.example.greenfinance.presentation.category.adapter.CategoryAdapter;
+import com.google.gson.Gson;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
-import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 public class ManualBillingActivity extends AppCompatActivity implements CategoryAdapter.OnCategoryClickListener {
     // UI组件
     private ImageView ivBack;
     private TextView tvExpense, tvIncome;
+    private ImageView btnEditCategory;
     private RecyclerView rvCategories;
     private EditText etMerchant, etRemark, etOrderNumber;
     private TextView tvDate, tvAmount;
@@ -40,11 +47,6 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
     private ImageButton btnDelete;
     private View layoutDatePicker;
     
-    // 子分类展示相关
-    private FrameLayout subCategoryContainer;
-    private RecyclerView rvSubCategories;
-    private CategoryAdapter subCategoryAdapter;
-
     // ViewModel
     private ManualBillingViewModel viewModel;
 
@@ -64,6 +66,22 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         setupListeners();
         setupCategories();
         observeViewModel();
+        
+        // 检查是否有预填充数据
+        if (getIntent().hasExtra("bill_data")) {
+            String billJson = getIntent().getStringExtra("bill_data");
+            Bill bill = ApiClient.getGson().fromJson(billJson, Bill.class);
+            if (bill != null) {
+                viewModel.populateFromBill(bill);
+            }
+        } else if (getIntent().hasExtra("selected_date_millis")) {
+            long selectedDateMillis = getIntent().getLongExtra("selected_date_millis", -1L);
+            if (selectedDateMillis > 0) {
+                Calendar calendar = Calendar.getInstance();
+                calendar.setTimeInMillis(selectedDateMillis);
+                viewModel.setSelectedDate(calendar);
+            }
+        }
     }
 
     private void initViewModel() {
@@ -76,14 +94,11 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         ivBack = findViewById(R.id.iv_back);
         tvExpense = findViewById(R.id.tv_expense);
         tvIncome = findViewById(R.id.tv_income);
+        btnEditCategory = findViewById(R.id.btn_edit_category);
 
         // 初始化分类列表
         rvCategories = findViewById(R.id.rv_categories);
         
-        // 初始化子分类容器
-        subCategoryContainer = findViewById(R.id.sub_category_container);
-        rvSubCategories = findViewById(R.id.rv_sub_categories);
-
         // 初始化商户和备注输入框
         etMerchant = findViewById(R.id.et_merchant);
         etRemark = findViewById(R.id.et_remark);
@@ -113,6 +128,9 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
 
         // 初始化日期选择布局
         layoutDatePicker = findViewById(R.id.layout_date_picker);
+        
+        // 默认选中支出
+        updateTabSelection(true);
     }
 
     private void setupListeners() {
@@ -120,8 +138,21 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         ivBack.setOnClickListener(v -> finish());
 
         // 收支类型切换
-        tvExpense.setOnClickListener(v -> viewModel.switchToExpense());
-        tvIncome.setOnClickListener(v -> viewModel.switchToIncome());
+        tvExpense.setOnClickListener(v -> {
+            viewModel.switchToExpense();
+            if (categoryAdapter != null) categoryAdapter.collapseAll();
+            updateTabSelection(true);
+        });
+        tvIncome.setOnClickListener(v -> {
+            viewModel.switchToIncome();
+            if (categoryAdapter != null) categoryAdapter.collapseAll();
+            updateTabSelection(false);
+        });
+        
+        // 编辑分类按钮
+        btnEditCategory.setOnClickListener(v -> {
+            startActivity(new Intent(this, CategoryManagementActivity.class));
+        });
 
         // 数字按钮
         btnNumber0.setOnClickListener(v -> viewModel.appendNumber("0"));
@@ -155,6 +186,7 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
                 saveBill();
             }
         });
+
 
         // 日期选择
         layoutDatePicker.setOnClickListener(v -> showDatePicker());
@@ -204,16 +236,51 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         });
     }
 
-    private void setupCategories() {
-        // 设置主分类列表
-        categoryAdapter = new CategoryAdapter(this);
-        rvCategories.setLayoutManager(new GridLayoutManager(this, 4));
-        rvCategories.setAdapter(categoryAdapter);
+    private void updateTabSelection(boolean isExpense) {
+        tvExpense.setSelected(isExpense);
+        tvIncome.setSelected(!isExpense);
         
-        // 设置子分类列表
-        subCategoryAdapter = new CategoryAdapter(this);
-        rvSubCategories.setLayoutManager(new GridLayoutManager(this, 4));
-        rvSubCategories.setAdapter(subCategoryAdapter);
+        // 动态更新文本颜色，增强选中视觉效果
+        tvExpense.setTextColor(getResources().getColor(isExpense ? R.color.expense_color : R.color.text_secondary, getTheme()));
+        tvIncome.setTextColor(getResources().getColor(!isExpense ? R.color.income_color : R.color.text_secondary, getTheme()));
+    }
+
+    private void setupCategories() {
+        categoryAdapter = new CategoryAdapter(this);
+        int spanCount = calculateSpanCount();
+        categoryAdapter.setSpanCount(spanCount);
+        rvCategories.setLayoutManager(new GridLayoutManager(this, spanCount));
+        rvCategories.setAdapter(categoryAdapter);
+
+        // 200ms ease-out animation for smooth displacement
+        androidx.recyclerview.widget.DefaultItemAnimator animator = new androidx.recyclerview.widget.DefaultItemAnimator();
+        animator.setAddDuration(200);
+        animator.setRemoveDuration(200);
+        animator.setMoveDuration(200);
+        animator.setChangeDuration(200);
+        rvCategories.setItemAnimator(animator);
+    }
+
+    private int calculateSpanCount() {
+        // Calculate based on screen width
+        // Icon (48) + padding/spacing. Roughly 72dp per column is a good target.
+        int widthDp = getResources().getConfiguration().screenWidthDp;
+        int spanCount = Math.max(4, widthDp / 72);
+        return spanCount;
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // Recalculate columns on rotation/split screen
+        int newSpanCount = calculateSpanCount();
+        if (rvCategories.getLayoutManager() instanceof GridLayoutManager) {
+            GridLayoutManager lm = (GridLayoutManager) rvCategories.getLayoutManager();
+            lm.setSpanCount(newSpanCount);
+            categoryAdapter.setSpanCount(newSpanCount);
+            // Request layout to update immediately
+            rvCategories.requestLayout();
+        }
     }
 
     @Override
@@ -231,50 +298,17 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         selectedMainCategory = category;
         viewModel.setSelectedCategory(category);
         
-        // 检查是否有子分类
-        if (category.getSubCategories() != null && !category.getSubCategories().isEmpty()) {
-            // 有子分类，显示子分类列表
-            showSubCategories(category);
-        } else {
-            // 没有子分类，隐藏子分类容器
-            subCategoryContainer.setVisibility(View.GONE);
-        }
+        // 展开/收起子分类 (手风琴效果)
+        categoryAdapter.toggleCategoryExpansion(category);
         
         // 更新主分类选中状态
         categoryAdapter.setSelectedCategory(category);
     }
 
-    private void showSubCategories(Category category) {
-        // 创建一个只包含子分类的列表
-        List<Category> subCategoryList = new ArrayList<>();
-        for (Category.SubCategory subCategory : category.getSubCategories()) {
-            // 为子分类创建一个虚拟的Category对象
-            Category fakeCategory = new Category();
-            fakeCategory.setId(subCategory.getId());
-            fakeCategory.setName(subCategory.getName());
-            fakeCategory.setIconIdentifier(subCategory.getIconIdentifier());
-            subCategoryList.add(fakeCategory);
-        }
-        
-        // 设置子分类数据
-        subCategoryAdapter.setCategories(subCategoryList);
-        
-        // 显示子分类容器
-        subCategoryContainer.setVisibility(View.VISIBLE);
-    }
-
     private void handleSubCategoryClick(Category.SubCategory subCategory) {
         // 更新选中的子分类
         viewModel.setSelectedSubCategory(subCategory);
-        // 创建一个虚拟的Category对象来表示子分类
-        Category fakeCategory = new Category();
-        fakeCategory.setId(subCategory.getId());
-        fakeCategory.setName(subCategory.getName());
-        fakeCategory.setIconIdentifier(subCategory.getIconIdentifier());
-        subCategoryAdapter.setSelectedCategory(fakeCategory);
-        
-        // 注意：不隐藏子分类容器，让其保持显示状态
-        // 子分类选中后框不会消失，符合用户需求
+        categoryAdapter.setSelectedSubCategory(subCategory);
     }
 
     private void observeViewModel() {
@@ -304,40 +338,20 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
         viewModel.getSelectedCategory().observe(this, category -> {
             if (category != null) {
                 categoryAdapter.setSelectedCategory(category);
-                // 如果主分类有子分类，显示子分类列表
-                if (category.getSubCategories() != null && !category.getSubCategories().isEmpty()) {
-                    subCategoryContainer.setVisibility(View.VISIBLE);
-                    // 创建一个只包含子分类的列表
-                    List<Category> subCategoryList = new ArrayList<>();
-                    for (Category.SubCategory subCategory : category.getSubCategories()) {
-                        // 为子分类创建一个虚拟的Category对象
-                        Category fakeCategory = new Category();
-                        fakeCategory.setId(subCategory.getId());
-                        fakeCategory.setName(subCategory.getName());
-                        fakeCategory.setIconIdentifier(subCategory.getIconIdentifier());
-                        subCategoryList.add(fakeCategory);
-                    }
-                    subCategoryAdapter.setCategories(subCategoryList);
-                } else {
-                    subCategoryContainer.setVisibility(View.GONE);
-                }
+                // Expand if selected programmatically
+                // categoryAdapter.toggleCategoryExpansion(category); // Optional: might conflict with user interaction
             } else {
                 categoryAdapter.clearSelection();
-                subCategoryContainer.setVisibility(View.GONE);
+                categoryAdapter.collapseAll();
             }
         });
 
         // 观察选中的子分类
         viewModel.getSelectedSubCategory().observe(this, subCategory -> {
             if (subCategory != null) {
-                // 创建一个虚拟的Category对象来表示子分类
-                Category fakeCategory = new Category();
-                fakeCategory.setId(subCategory.getId());
-                fakeCategory.setName(subCategory.getName());
-                fakeCategory.setIconIdentifier(subCategory.getIconIdentifier());
-                subCategoryAdapter.setSelectedCategory(fakeCategory);
+                categoryAdapter.setSelectedSubCategory(subCategory);
             } else {
-                subCategoryAdapter.clearSelection();
+                categoryAdapter.clearSelection(); // Should ideally just clear subcategory selection
             }
         });
 
@@ -366,33 +380,28 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
             }
         });
 
-        // 观察保存成功状态
+        // 观察错误信息
+        viewModel.getErrorMessage().observe(this, message -> {
+            if (message != null && !message.isEmpty()) {
+                android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_SHORT).show();
+            }
+        });
+
+        // 观察保存状态
         viewModel.getSaveSuccess().observe(this, success -> {
             if (success != null && success) {
-                // 保存成功，回到首页
-                Intent intent = new Intent(this, MainActivity.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                startActivity(intent);
+                android.widget.Toast.makeText(this, "保存成功", android.widget.Toast.LENGTH_SHORT).show();
+                setResult(RESULT_OK);
                 finish();
             }
         });
     }
 
     private void updateDateDisplay(Calendar selectedDate) {
-        // 获取今天的日期
-        Calendar today = Calendar.getInstance();
-
-        // 比较是否是今天
-        if (selectedDate.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-                selectedDate.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR)) {
-            tvDate.setText("今天");
-        } else {
-            // 显示选择的日期
-            String dateStr = (selectedDate.get(Calendar.MONTH) + 1) + "月" +
-                    selectedDate.get(Calendar.DAY_OF_MONTH) + "日";
-            tvDate.setText(dateStr);
-        }
+        SimpleDateFormat sdf = new SimpleDateFormat("MM月dd日", Locale.CHINA);
+        tvDate.setText(sdf.format(selectedDate.getTime()));
     }
+
 
     private void showDatePicker() {
         Calendar selectedDate = viewModel.getSelectedDate().getValue();
@@ -400,20 +409,40 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
             selectedDate = Calendar.getInstance();
         }
 
+        Calendar finalSelectedDate = selectedDate;
         DatePickerDialog datePickerDialog = new DatePickerDialog(
                 this,
                 (view, year, month, dayOfMonth) -> {
-                    Calendar newDate = Calendar.getInstance();
-                    newDate.set(Calendar.YEAR, year);
-                    newDate.set(Calendar.MONTH, month);
-                    newDate.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-                    viewModel.setSelectedDate(newDate);
+                    // Date selected, now show TimePicker
+                    showTimePicker(year, month, dayOfMonth, finalSelectedDate);
                 },
                 selectedDate.get(Calendar.YEAR),
                 selectedDate.get(Calendar.MONTH),
                 selectedDate.get(Calendar.DAY_OF_MONTH)
         );
         datePickerDialog.show();
+    }
+
+    private void showTimePicker(int year, int month, int dayOfMonth, Calendar originalDate) {
+        TimePickerDialog timePickerDialog = new TimePickerDialog(
+                this,
+                (view, hourOfDay, minute) -> {
+                    Calendar newDate = Calendar.getInstance();
+                    newDate.set(Calendar.YEAR, year);
+                    newDate.set(Calendar.MONTH, month);
+                    newDate.set(Calendar.DAY_OF_MONTH, dayOfMonth);
+                    newDate.set(Calendar.HOUR_OF_DAY, hourOfDay);
+                    newDate.set(Calendar.MINUTE, minute);
+                    // Add seconds from original date or default to 00
+                    newDate.set(Calendar.SECOND, originalDate.get(Calendar.SECOND));
+
+                    viewModel.setSelectedDate(newDate);
+                },
+                originalDate.get(Calendar.HOUR_OF_DAY),
+                originalDate.get(Calendar.MINUTE),
+                true // 24 hour format
+        );
+        timePickerDialog.show();
     }
 
     private void saveBill() {

@@ -63,6 +63,7 @@ dependencies {
 
     // 图片加载
     implementation(libs.glide)
+    implementation("androidx.exifinterface:exifinterface:1.3.7")
     implementation(libs.navigation.runtime.android)
     implementation(libs.navigation.fragment)
     implementation(libs.navigation.ui)
@@ -74,6 +75,26 @@ dependencies {
 
     // 测试依赖
     testImplementation(libs.junit)
+    testImplementation("androidx.arch.core:core-testing:2.2.0")
     androidTestImplementation(libs.ext.junit)
     androidTestImplementation(libs.espresso.core)
+    androidTestImplementation("androidx.test:rules:1.5.0")
+    androidTestImplementation("androidx.test.espresso:espresso-intents:3.5.1")
+    androidTestImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
+    // ML Kit Text Recognition
+    implementation(libs.mlkit.text.recognition)
+    implementation(libs.mlkit.text.recognition.chinese)
+
+    // MPAndroidChart
+    implementation(libs.mpandroidchart)
+
+    // Flexbox Layout
+    implementation(libs.flexbox)
+
+    // Swipe refresh
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+
+    // ViewPager2
+    implementation("androidx.viewpager2:viewpager2:1.0.0")
 }

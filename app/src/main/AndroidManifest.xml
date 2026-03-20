@@ -3,8 +3,22 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
+        android:name=".GreenFinanceApplication"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -43,11 +57,76 @@
         <activity
             android:name=".presentation.bill.view.ManualBillingActivity"
             android:exported="false"
+            android:theme="@style/Theme.GreenFinance"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".presentation.category.CategoryManagementActivity"
+            android:label="分类管理"
             android:theme="@style/Theme.GreenFinance" />
         <activity
-            android:name=".presentation.category.CategorySelectionActivity"
+            android:name=".presentation.home.view.BudgetManagementActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance" />
+        <activity
+            android:name=".presentation.bill.view.BillDetailActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance" />
+
+        <activity
+            android:name=".presentation.keyword.view.CategoryKeywordManagementActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance" />
+
+        <activity
+            android:name=".presentation.bill.view.ScreenCapturePermissionActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance"
+            android:excludeFromRecents="true"
+            android:finishOnTaskLaunch="true"
+            android:taskAffinity="" />
+
+        <activity
+            android:name=".presentation.bill.view.OcrResultConfirmActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance.Dialog" />
+
+        <activity
+            android:name=".presentation.expectedexpense.view.ExpectedExpenseListActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance" />
+
+        <activity
+            android:name=".presentation.expectedexpense.view.ExpectedExpenseAddActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance"
+            android:windowSoftInputMode="adjustResize" />
+
+        <service
+            android:name=".presentation.bill.service.FloatingCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
+        <service
+            android:name=".presentation.bill.service.ScreenshotObserverService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="screenshot_monitoring" />
+        </service>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <activity
+            android:name=".presentation.expectedexpense.view.ExpectedExpenseHistoryActivity"
             android:exported="false"
             android:theme="@style/Theme.GreenFinance" />
     </application>
-
 </manifest>

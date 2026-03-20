@@ -1,4 +1,4 @@
-package com.example.greenfinance.domain.repository;
+package com.example.greenfinance.data.repository;
 
 import androidx.lifecycle.LiveData;
 
@@ -32,6 +32,21 @@ public interface AuthRepository {
      */
     LiveData<Boolean> logout();
 
+    /**
+     * 修改密码
+     * @param oldPassword 旧密码
+     * @param newPassword 新密码
+     * @return 修改结果
+     */
+    LiveData<AuthResult> changePassword(String oldPassword, String newPassword);
+
+    /**
+     * 注销账号
+     * @param password 验证密码
+     * @return 注销结果
+     */
+    LiveData<AuthResult> deactivate(String password);
+    
     /**
      * 获取当前用户
      * @return 当前用户信息

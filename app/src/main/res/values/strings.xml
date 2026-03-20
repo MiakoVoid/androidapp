@@ -21,4 +21,46 @@
     <string name="manual_billing">手动记账</string>
     <string name="screenshot_billing">截图记账</string>
     <string name="text_billing">文字记账</string>
+
+    <!-- 日期选择器相关 -->
+    <string name="date_picker_title">选择日期</string>
+    <string name="time_picker_title">选择时间</string>
+    <string name="today">今天</string>
+    <string name="yesterday">昨天</string>
+    <string name="tomorrow">明天</string>
+
+    <!-- 月份名称 -->
+    <string name="month_january">1 月</string>
+    <string name="month_february">2 月</string>
+    <string name="month_march">3 月</string>
+    <string name="month_april">4 月</string>
+    <string name="month_may">5 月</string>
+    <string name="month_june">6 月</string>
+    <string name="month_july">7 月</string>
+    <string name="month_august">8 月</string>
+    <string name="month_september">9 月</string>
+    <string name="month_october">10 月</string>
+    <string name="month_november">11 月</string>
+    <string name="month_december">12 月</string>
+
+    <!-- 星期名称 -->
+    <string name="week_sunday">日</string>
+    <string name="week_monday">一</string>
+    <string name="week_tuesday">二</string>
+    <string name="week_wednesday">三</string>
+    <string name="week_thursday">四</string>
+    <string name="week_friday">五</string>
+    <string name="week_saturday">六</string>
+
+    <!-- 时间单位 -->
+    <string name="hour_label">时</string>
+    <string name="minute_label">分</string>
+    <string name="year_label">年</string>
+    <string name="month_label">月</string>
+    <string name="day_label">日</string>
+
+    <!-- 按钮文本 -->
+    <string name="confirm">确定</string>
+    <string name="cancel">取消</string>
+
 </resources>
