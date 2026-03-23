@@ -187,6 +187,7 @@ public class CategoryKeywordManagementActivity extends AppCompatActivity impleme
         View view = getLayoutInflater().inflate(R.layout.dialog_category_keyword_add, null, false);
         TextInputEditText etKeyword = view.findViewById(R.id.et_keyword);
         TextInputEditText etMatchValue = view.findViewById(R.id.et_match_value);
+        TextInputEditText etWeight = view.findViewById(R.id.et_weight);
         MaterialButton btnType = view.findViewById(R.id.btn_type);
         MaterialButton btnCategory = view.findViewById(R.id.btn_category);
 
@@ -203,7 +204,13 @@ public class CategoryKeywordManagementActivity extends AppCompatActivity impleme
                 .setPositiveButton("保存", (d, w) -> {
                     String raw = etKeyword.getText() != null ? etKeyword.getText().toString() : "";
                     String mv = etMatchValue.getText() != null ? etMatchValue.getText().toString() : "";
-                    viewModel.createKeyword(raw, mv, state.type, state.categoryId, state.subCategoryId).observe(this, resp -> {
+                    String weightStr = etWeight.getText() != null ? etWeight.getText().toString() : "50";
+                    int weight = 50;
+                    try {
+                        weight = Integer.parseInt(weightStr);
+                    } catch (NumberFormatException ignored) {}
+
+                    viewModel.createKeyword(raw, mv, state.type, state.categoryId, state.subCategoryId, weight).observe(this, resp -> {
                         if (resp != null && resp.isSuccess()) {
                             showToast("新增成功");
                         } else {
@@ -222,11 +229,13 @@ public class CategoryKeywordManagementActivity extends AppCompatActivity impleme
         View view = getLayoutInflater().inflate(R.layout.dialog_category_keyword_add, null, false);
         TextInputEditText etKeyword = view.findViewById(R.id.et_keyword);
         TextInputEditText etMatchValue = view.findViewById(R.id.et_match_value);
+        TextInputEditText etWeight = view.findViewById(R.id.et_weight);
         MaterialButton btnType = view.findViewById(R.id.btn_type);
         MaterialButton btnCategory = view.findViewById(R.id.btn_category);
 
         etKeyword.setText(item.getKeyword() != null ? item.getKeyword() : "");
         etMatchValue.setText(item.getMatchValue() != null ? item.getMatchValue() : "");
+        etWeight.setText(String.valueOf(item.getWeight() != null ? item.getWeight() : 50));
 
         SelectionState state = new SelectionState();
         state.type = item.getType() != null ? item.getType() : 3;
@@ -246,6 +255,12 @@ public class CategoryKeywordManagementActivity extends AppCompatActivity impleme
                 .setPositiveButton("保存", (d, w) -> {
                     String raw = etKeyword.getText() != null ? etKeyword.getText().toString() : "";
                     String mv = etMatchValue.getText() != null ? etMatchValue.getText().toString() : "";
+                    String weightStr = etWeight.getText() != null ? etWeight.getText().toString() : "50";
+                    int weight = 50;
+                    try {
+                        weight = Integer.parseInt(weightStr);
+                    } catch (NumberFormatException ignored) {}
+
                     viewModel.updateKeywordFull(
                             item.getId(),
                             raw,
@@ -253,7 +268,7 @@ public class CategoryKeywordManagementActivity extends AppCompatActivity impleme
                             state.type,
                             state.categoryId,
                             state.subCategoryId,
-                            item.getWeight(),
+                            weight,
                             item.getStatus()
                     ).observe(this, resp -> {
                         if (resp != null && resp.isSuccess()) {

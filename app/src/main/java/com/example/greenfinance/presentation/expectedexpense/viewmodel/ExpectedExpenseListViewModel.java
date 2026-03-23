@@ -33,7 +33,7 @@ public class ExpectedExpenseListViewModel extends AndroidViewModel {
 
     public ExpectedExpenseListViewModel(@NonNull Application application) {
         super(application);
-        repository = ExpectedExpenseRepositoryImpl.getInstance();
+        repository = ExpectedExpenseRepositoryImpl.getInstance(application);
         budgetRepository = BudgetRepositoryImpl.getInstance();
         
         Calendar cal = Calendar.getInstance();
@@ -68,6 +68,7 @@ public class ExpectedExpenseListViewModel extends AndroidViewModel {
 
     private void loadExpenses(boolean isRefresh) {
         isLoading.setValue(true);
+        
         repository.getExpectedExpenseListByMonth(currentPage, PAGE_SIZE, currentYear, currentMonth)
                 .observeForever(response -> {
                     isLoading.setValue(false);
@@ -86,12 +87,14 @@ public class ExpectedExpenseListViewModel extends AndroidViewModel {
                             });
                         }
                         if (isRefresh) {
-                            expenses.setValue(newData);
+                            expenses.setValue(newData != null ? newData : new ArrayList<>());
                         } else {
                             List<ExpectedExpense> currentList = expenses.getValue();
                             if (currentList == null) currentList = new ArrayList<>();
                             List<ExpectedExpense> updatedList = new ArrayList<>(currentList);
-                            updatedList.addAll(newData);
+                            if (newData != null) {
+                                updatedList.addAll(newData);
+                            }
                             expenses.setValue(updatedList);
                         }
                         hasMore = newData != null && newData.size() == PAGE_SIZE;
@@ -161,8 +164,12 @@ public class ExpectedExpenseListViewModel extends AndroidViewModel {
         public Factory(Application application) { this.application = application; }
         @NonNull
         @Override
+        @SuppressWarnings("unchecked")
         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
-            return (T) new ExpectedExpenseListViewModel(application);
+            if (modelClass.isAssignableFrom(ExpectedExpenseListViewModel.class)) {
+                return (T) new ExpectedExpenseListViewModel(application);
+            }
+            throw new IllegalArgumentException("Unknown ViewModel class");
         }
     }
 }

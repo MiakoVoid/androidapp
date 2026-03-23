@@ -1,41 +1,48 @@
 package com.example.greenfinance.data.model;
 
+import androidx.room.Entity;
+import androidx.room.Ignore;
+import androidx.room.PrimaryKey;
+
+import com.google.gson.annotations.SerializedName;
+
+import java.util.List;
+
+import lombok.Data;
+
+@Entity(tableName = "financial_advice")
+@Data
 public class FinancialAdvice {
-    private Long analysisId;
+    @PrimaryKey(autoGenerate = true)
+    private Long id;
+    
     private Integer year;
     private Integer month;
-    private String content;
+    
+    @SerializedName("localAdvice")
+    private String localAdvice;
+    
+    @SerializedName("aiAdvice")
+    private String aiAdvice;
+    
+    @SerializedName("totalExpense")
+    private String totalExpense;
+    
+    @SerializedName("topCategory")
+    private String topCategory;
 
-    public Long getAnalysisId() {
-        return analysisId;
-    }
+    @Ignore
+    @SerializedName("categoryExpenseList")
+    private List<CategoryExpense> categoryExpenseList;
 
-    public void setAnalysisId(Long analysisId) {
-        this.analysisId = analysisId;
-    }
+    @Ignore
+    @SerializedName("dailyTrendList")
+    private List<DailyExpense> dailyTrendList;
 
-    public Integer getYear() {
-        return year;
-    }
+    @Ignore
+    @SerializedName("expectedExpenseList")
+    private List<ExpectedExpense> expectedExpenseList;
 
-    public void setYear(Integer year) {
-        this.year = year;
-    }
 
-    public Integer getMonth() {
-        return month;
-    }
-
-    public void setMonth(Integer month) {
-        this.month = month;
-    }
-
-    public String getContent() {
-        return content;
-    }
-
-    public void setContent(String content) {
-        this.content = content;
-    }
 }
 

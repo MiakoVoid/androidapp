@@ -35,6 +35,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_1_8
     }
 
+    tasks.withType<JavaCompile> {
+        options.compilerArgs.addAll(listOf("-Xlint:deprecation", "-Xlint:unchecked"))
+    }
+
     // 添加注解处理器配置
     configurations {
         create("lombok")
@@ -91,6 +95,10 @@ dependencies {
 
     // Flexbox Layout
     implementation(libs.flexbox)
+
+    // Room
+    implementation(libs.room.runtime)
+    annotationProcessor(libs.room.compiler)
 
     // Swipe refresh
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")

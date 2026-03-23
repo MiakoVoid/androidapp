@@ -10,6 +10,7 @@ import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Transformations;
 import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.Category;
@@ -75,7 +76,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
     public ManualBillingViewModel(@NonNull Application application) {
         super(application);
         categoryRepository = CategoryRepositoryImpl.getInstance(application);
-        billRepository = BillRepositoryImpl.getInstance();
+        billRepository = BillRepositoryImpl.getInstance(application);
         
         // 配置分类加载逻辑
         LiveData<List<Category>> source = Transformations.switchMap(isExpense, expense -> {
@@ -759,6 +760,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
 
         @NonNull
         @Override
+        @SuppressWarnings("unchecked")
         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
             if (modelClass.isAssignableFrom(ManualBillingViewModel.class)) {
                 return (T) new ManualBillingViewModel(application);

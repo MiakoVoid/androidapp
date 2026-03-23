@@ -27,12 +27,6 @@ public interface ExpectedExpenseService {
     @GET("expected-expense/list")
     Call<BaseResponse<List<ExpectedExpense>>> getExpectedExpenseList(
             @Query("page") Integer page,
-            @Query("size") Integer size
-    );
-
-    @GET("expected-expense/list")
-    Call<BaseResponse<List<ExpectedExpense>>> getExpectedExpenseListByMonth(
-            @Query("page") Integer page,
             @Query("size") Integer size,
             @Query("year") Integer year,
             @Query("month") Integer month

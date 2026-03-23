@@ -93,7 +93,7 @@ public interface BillService {
      * @return 删除结果
      */
     @DELETE("bills/{id}")
-    Call<BaseResponse<Object>> deleteBill(@Path("id") long id);
+    Call<BaseResponse<Void>> deleteBill(@Path("id") long id);
 
     @GET("bills/statistics")
     Call<BaseResponse<Map<String, BigDecimal>>> getBillStatistics();

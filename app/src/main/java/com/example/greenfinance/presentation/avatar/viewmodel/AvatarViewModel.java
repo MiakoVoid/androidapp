@@ -6,6 +6,8 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.data.repository.repositoryImpl.AvatarMemoryCache;
@@ -90,7 +92,8 @@ public class AvatarViewModel extends BaseViewModel {
 
         @NonNull
         @Override
-        public <T extends androidx.lifecycle.ViewModel> T create(@NonNull Class<T> modelClass) {
+        @SuppressWarnings("unchecked")
+        public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
             if (modelClass.isAssignableFrom(AvatarViewModel.class)) {
                 return (T) new AvatarViewModel(application);
             }

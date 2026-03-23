@@ -28,6 +28,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.snackbar.Snackbar;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
@@ -429,7 +430,7 @@ public class BillDetailActivity extends AppCompatActivity {
             return "0.00";
         }
         try {
-            return value.setScale(2, BigDecimal.ROUND_HALF_UP).toPlainString();
+            return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
         } catch (Exception e) {
             return value.toPlainString();
         }

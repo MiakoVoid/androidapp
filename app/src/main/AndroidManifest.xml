@@ -16,6 +16,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:name=".GreenFinanceApplication"
@@ -88,7 +89,14 @@
         <activity
             android:name=".presentation.bill.view.OcrResultConfirmActivity"
             android:exported="false"
-            android:theme="@style/Theme.GreenFinance.Dialog" />
+            android:theme="@style/Theme.GreenFinance.Dialog"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".presentation.bill.view.OcrLoadingActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance"
+            android:windowSoftInputMode="stateAlwaysHidden" />
 
         <activity
             android:name=".presentation.expectedexpense.view.ExpectedExpenseListActivity"
@@ -104,7 +112,11 @@
         <service
             android:name=".presentation.bill.service.FloatingCaptureService"
             android:exported="false"
-            android:foregroundServiceType="mediaProjection" />
+            android:foregroundServiceType="specialUse|mediaProjection">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="floating_capture_button" />
+        </service>
 
         <service
             android:name=".presentation.bill.service.ScreenshotObserverService"

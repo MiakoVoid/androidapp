@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -337,7 +338,7 @@ public class BillAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             tvTime.setText(ui.getTimeText());
 
             tvAmount.setText(ui.getAmountText());
-            tvAmount.setTextColor(itemView.getContext().getResources().getColor(ui.getAmountColorRes()));
+            tvAmount.setTextColor(ContextCompat.getColor(itemView.getContext(), ui.getAmountColorRes()));
 
             if (ui.isShowRefundTag()) {
                 tvRefundTag.setVisibility(View.VISIBLE);

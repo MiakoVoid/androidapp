@@ -1,19 +1,25 @@
 package com.example.greenfinance.data.repository.repositoryImpl;
 
+import android.content.Context;
+import android.icu.text.SimpleDateFormat;
 import android.util.Log;
 
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.greenfinance.common.event.DataRefreshBus;
+import com.example.greenfinance.data.local.AppDatabase;
+import com.example.greenfinance.data.local.dao.ExpectedExpenseDao;
 import com.example.greenfinance.data.model.ExpectedExpense;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.remote.api.ExpectedExpenseService;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.repository.ExpectedExpenseRepository;
 
-
+import java.util.Date;
 import java.util.List;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -23,14 +29,17 @@ public class ExpectedExpenseRepositoryImpl implements ExpectedExpenseRepository 
     private static final String TAG = "ExpectedExpenseRepo";
     private static ExpectedExpenseRepositoryImpl instance;
     private final ExpectedExpenseService service;
+    private final ExpectedExpenseDao expectedExpenseDao;
+    private final Executor executor = Executors.newSingleThreadExecutor();
 
-    private ExpectedExpenseRepositoryImpl() {
+    private ExpectedExpenseRepositoryImpl(Context context) {
         service = ApiClient.getExpectedExpenseService();
+        expectedExpenseDao = AppDatabase.getInstance(context).expectedExpenseDao();
     }
 
-    public static synchronized ExpectedExpenseRepositoryImpl getInstance() {
+    public static synchronized ExpectedExpenseRepositoryImpl getInstance(Context context) {
         if (instance == null) {
-            instance = new ExpectedExpenseRepositoryImpl();
+            instance = new ExpectedExpenseRepositoryImpl(context);
         }
         return instance;
     }
@@ -44,61 +53,95 @@ public class ExpectedExpenseRepositoryImpl implements ExpectedExpenseRepository 
         if (page == null || page < 1) page = 1;
         if (size == null || size < 1) size = 20;
         MutableLiveData<BaseResponse<List<ExpectedExpense>>> liveData = new MutableLiveData<>();
-        service.getExpectedExpenseList(page, size).enqueue(new Callback<BaseResponse<List<ExpectedExpense>>>() {
+        service.getExpectedExpenseList(page, size, null, null).enqueue(new Callback<BaseResponse<List<ExpectedExpense>>>() {
             @Override
             public void onResponse(Call<BaseResponse<List<ExpectedExpense>>> call, Response<BaseResponse<List<ExpectedExpense>>> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    liveData.setValue(response.body());
+                    BaseResponse<List<ExpectedExpense>> body = response.body();
+                    liveData.setValue(body);
+                    if (body.isSuccess() && body.getData() != null) {
+                        executor.execute(() -> expectedExpenseDao.insertExpectedExpenses(body.getData()));
+                    }
                 } else {
                     String errorMsg = parseError(response);
                     Log.e(TAG, "getExpectedExpenseList failed: " + errorMsg);
-                    BaseResponse<List<ExpectedExpense>> error = new BaseResponse<>();
-                    error.setSuccess(false);
-                    error.setMessage("预计支出加载失败：" + errorMsg);
-                    liveData.setValue(error);
+                    fallbackToLocal(liveData);
                 }
             }
     
             @Override
             public void onFailure(Call<BaseResponse<List<ExpectedExpense>>> call, Throwable t) {
                 Log.e(TAG, "getExpectedExpenseList error: " + t.getMessage(), t);
-                BaseResponse<List<ExpectedExpense>> error = new BaseResponse<>();
-                error.setSuccess(false);
-                error.setMessage("预计支出加载失败，请检查网络");
-                liveData.setValue(error);
+                fallbackToLocal(liveData);
             }
         });
         return liveData;
+    }
+
+    private void fallbackToLocal(MutableLiveData<BaseResponse<List<ExpectedExpense>>> liveData) {
+        expectedExpenseDao.getAllExpectedExpenses().observeForever(expenses -> {
+            BaseResponse<List<ExpectedExpense>> localResponse = new BaseResponse<>();
+            localResponse.setSuccess(true);
+            if (expenses != null && !expenses.isEmpty()) {
+                localResponse.setMessage("已加载本地缓存数据");
+                localResponse.setData(expenses);
+            } else {
+                localResponse.setMessage("暂无数据");
+                localResponse.setData(new java.util.ArrayList<>());
+            }
+            liveData.setValue(localResponse);
+        });
     }
     
     @Override
     public LiveData<BaseResponse<List<ExpectedExpense>>> getExpectedExpenseListByMonth(int page, int size, int year, int month) {
         MutableLiveData<BaseResponse<List<ExpectedExpense>>> liveData = new MutableLiveData<>();
-        service.getExpectedExpenseListByMonth(page, size, year, month).enqueue(new Callback<BaseResponse<List<ExpectedExpense>>>() {
+        service.getExpectedExpenseList(page, size, year, month).enqueue(new Callback<BaseResponse<List<ExpectedExpense>>>() {
             @Override
             public void onResponse(Call<BaseResponse<List<ExpectedExpense>>> call, Response<BaseResponse<List<ExpectedExpense>>> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    liveData.setValue(response.body());
+                    BaseResponse<List<ExpectedExpense>> body = response.body();
+                    liveData.setValue(body);
+                    if (body.isSuccess() && body.getData() != null) {
+                        executor.execute(() -> expectedExpenseDao.insertExpectedExpenses(body.getData()));
+                    }
                 } else {
                     String errorMsg = parseError(response);
                     Log.e(TAG, "getExpectedExpenseListByMonth failed: " + errorMsg);
-                    BaseResponse<List<ExpectedExpense>> error = new BaseResponse<>();
-                    error.setSuccess(false);
-                    error.setMessage("预计支出加载失败：" + errorMsg);
-                    liveData.setValue(error);
+                    fallbackToLocalByMonth(year, month, liveData);
                 }
             }
     
             @Override
             public void onFailure(Call<BaseResponse<List<ExpectedExpense>>> call, Throwable t) {
                 Log.e(TAG, "getExpectedExpenseListByMonth error: " + t.getMessage(), t);
-                BaseResponse<List<ExpectedExpense>> error = new BaseResponse<>();
-                error.setSuccess(false);
-                error.setMessage("预计支出加载失败，请检查网络");
-                liveData.setValue(error);
+                fallbackToLocalByMonth(year, month, liveData);
             }
         });
         return liveData;
+    }
+
+    private void fallbackToLocalByMonth(int year, int month, MutableLiveData<BaseResponse<List<ExpectedExpense>>> liveData) {
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(year, month - 1, 1, 0, 0, 0);
+        cal.set(java.util.Calendar.MILLISECOND, 0);
+        long start = cal.getTimeInMillis();
+        
+        cal.add(java.util.Calendar.MONTH, 1);
+        long end = cal.getTimeInMillis();
+
+        expectedExpenseDao.getExpectedExpensesByTimeRange(start, end).observeForever(expenses -> {
+            BaseResponse<List<ExpectedExpense>> localResponse = new BaseResponse<>();
+            localResponse.setSuccess(true);
+            if (expenses != null && !expenses.isEmpty()) {
+                localResponse.setMessage("已加载本地缓存数据");
+                localResponse.setData(expenses);
+            } else {
+                localResponse.setMessage("暂无数据");
+                localResponse.setData(new java.util.ArrayList<>());
+            }
+            liveData.setValue(localResponse);
+        });
     }
 
     @Override

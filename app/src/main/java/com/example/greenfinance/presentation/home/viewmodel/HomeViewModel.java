@@ -6,6 +6,7 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.Transformations;
+import androidx.lifecycle.ViewModel;
 
 import com.example.greenfinance.R;
 import com.example.greenfinance.common.util.BillDateGroupUtil;
@@ -22,6 +23,7 @@ import com.example.greenfinance.data.repository.BillRepository;
 import com.example.greenfinance.data.repository.BudgetRepository;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -46,7 +48,6 @@ public class HomeViewModel extends BaseViewModel {
     public final LiveData<String> monthExpense;
     public final LiveData<String> monthIncome;
     public final LiveData<Boolean> hasBills;
-    public final LiveData<String> adviceContent;
     
     // Bill List Data with State
     private final MutableLiveData<List<Object>> _billItems = new MutableLiveData<>();
@@ -72,9 +73,16 @@ public class HomeViewModel extends BaseViewModel {
     private final MediatorLiveData<Boolean> hasBudget = new MediatorLiveData<>();
 
     private final MutableLiveData<Boolean> refreshTrigger = new MutableLiveData<>();
+    private final MediatorLiveData<Boolean> _isRefreshing = new MediatorLiveData<>();
+    public final LiveData<Boolean> isRefreshing = _isRefreshing;
+
+    private final MutableLiveData<Boolean> _billsLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> _todayLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> _monthLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> _incomeLoading = new MutableLiveData<>(false);
 
     public HomeViewModel(@NonNull Application application) {
-        this(application, BillRepositoryImpl.getInstance(), BudgetRepositoryImpl.getInstance(), AiRepositoryImpl.getInstance());
+        this(application, BillRepositoryImpl.getInstance(application), BudgetRepositoryImpl.getInstance(), AiRepositoryImpl.getInstance());
     }
     
     public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository) {
@@ -90,21 +98,25 @@ public class HomeViewModel extends BaseViewModel {
         // Today Expense
         todayExpense = Transformations.switchMap(refreshTrigger, trigger -> {
             String[] times = getTodayRange();
+            _todayLoading.setValue(true);
             return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
+                _todayLoading.setValue(false);
                 BigDecimal total = BigDecimal.ZERO;
                 if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
                     for (Bill bill : response.getData().getRecords()) {
                         total = total.add(bill.getAmount());
                     }
                 }
-                return "¥" + total.setScale(2, BigDecimal.ROUND_HALF_UP).toString();
+                return "¥" + total.setScale(2, RoundingMode.HALF_UP).toString();
             });
         });
 
         // Month Expense Source (Raw Amount)
         monthExpenseAmount = Transformations.switchMap(refreshTrigger, trigger -> {
             String[] times = getMonthRange();
+            _monthLoading.setValue(true);
             return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
+                _monthLoading.setValue(false);
                 BigDecimal total = BigDecimal.ZERO;
                 if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
                     for (Bill bill : response.getData().getRecords()) {
@@ -116,19 +128,21 @@ public class HomeViewModel extends BaseViewModel {
         });
 
         // Month Expense String
-        monthExpense = Transformations.map(monthExpenseAmount, amount -> "¥" + amount.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+        monthExpense = Transformations.map(monthExpenseAmount, amount -> "¥" + amount.setScale(2, RoundingMode.HALF_UP).toString());
 
         // Month Income
         monthIncome = Transformations.switchMap(refreshTrigger, trigger -> {
             String[] times = getMonthRange();
+            _incomeLoading.setValue(true);
             return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 1), response -> {
+                _incomeLoading.setValue(false);
                 BigDecimal total = BigDecimal.ZERO;
                 if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
                     for (Bill bill : response.getData().getRecords()) {
                         total = total.add(bill.getAmount());
                     }
                 }
-                return "¥" + total.setScale(2, BigDecimal.ROUND_HALF_UP).toString();
+                return "¥" + total.setScale(2, RoundingMode.HALF_UP).toString();
             });
         });
 
@@ -137,16 +151,6 @@ public class HomeViewModel extends BaseViewModel {
             Transformations.map(billRepository.getBillList(1, 1, null, null, null, null, null), response -> 
                 response != null && response.isSuccess() && response.getData() != null && response.getData().getTotal() > 0
             )
-        );
-
-        adviceContent = Transformations.switchMap(refreshTrigger, trigger ->
-                Transformations.map(aiRepository.getFinancialAdvice(), response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null) {
-                        FinancialAdvice advice = response.getData();
-                        return advice.getContent();
-                    }
-                    return null;
-                })
         );
 
         // Budget Data
@@ -171,8 +175,29 @@ public class HomeViewModel extends BaseViewModel {
         // Setup Budget Mediators
         setupBudgetMediators();
 
+        // Setup Refreshing Mediator
+        setupRefreshingMediator();
+
         // Initial Load
         refresh();
+    }
+
+    private void setupRefreshingMediator() {
+        androidx.lifecycle.Observer<Boolean> updateRefreshing = trigger -> {
+            boolean isAnyLoading = 
+                Boolean.TRUE.equals(_billsLoading.getValue()) ||
+                Boolean.TRUE.equals(_todayLoading.getValue()) ||
+                Boolean.TRUE.equals(_monthLoading.getValue()) ||
+                Boolean.TRUE.equals(_incomeLoading.getValue()) ||
+                Boolean.TRUE.equals(_budgetLoading.getValue());
+            _isRefreshing.setValue(isAnyLoading);
+        };
+
+        _isRefreshing.addSource(_billsLoading, updateRefreshing);
+        _isRefreshing.addSource(_todayLoading, updateRefreshing);
+        _isRefreshing.addSource(_monthLoading, updateRefreshing);
+        _isRefreshing.addSource(_incomeLoading, updateRefreshing);
+        _isRefreshing.addSource(_budgetLoading, updateRefreshing);
     }
 
     public void refresh() {
@@ -233,6 +258,7 @@ public class HomeViewModel extends BaseViewModel {
             q = null;
         }
 
+        _billsLoading.setValue(true);
         _loading.setValue(true);
         _error.setValue(null);
         _empty.setValue(false);
@@ -252,6 +278,7 @@ public class HomeViewModel extends BaseViewModel {
         }
 
         observeOnce(call, response -> {
+            _billsLoading.setValue(false);
             _loading.setValue(false);
             if (response != null && response.isSuccess() && response.getData() != null) {
                 List<Bill> records = response.getData().getRecords();
@@ -319,13 +346,13 @@ public class HomeViewModel extends BaseViewModel {
                     remaining = budgetAmount.subtract(expense);
                 }
                 
-                remainingBudget.setValue("¥" + remaining.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+                remainingBudget.setValue("¥" + remaining.setScale(2, RoundingMode.HALF_UP).toString());
                 
                 int progress;
                 if (budget != null && budget.getUsageRate() != null) {
-                    progress = new BigDecimal(budget.getUsageRate()).setScale(0, BigDecimal.ROUND_HALF_UP).intValue();
+                    progress = new BigDecimal(budget.getUsageRate()).setScale(0, RoundingMode.HALF_UP).intValue();
                 } else {
-                    progress = expense.multiply(new BigDecimal("100")).divide(budgetAmount, 0, BigDecimal.ROUND_HALF_UP).intValue();
+                    progress = expense.multiply(new BigDecimal("100")).divide(budgetAmount, 0, RoundingMode.HALF_UP).intValue();
                 }
                 budgetProgress.setValue(progress);
                 
@@ -333,7 +360,7 @@ public class HomeViewModel extends BaseViewModel {
                               progress < 100 ? R.color.budget_warning : R.color.budget_exceeded;
                 budgetProgressColor.setValue(colorRes);
                 
-                budgetUsageText.setValue("¥" + expense.setScale(2, BigDecimal.ROUND_HALF_UP).toString() + "/" + "¥" + budgetAmount.setScale(2, BigDecimal.ROUND_HALF_UP).toString());
+                budgetUsageText.setValue("¥" + expense.setScale(2, RoundingMode.HALF_UP).toString() + "/" + "¥" + budgetAmount.setScale(2, RoundingMode.HALF_UP).toString());
             } else {
                 remainingBudget.setValue("¥0.00");
                 budgetProgress.setValue(0);
@@ -405,12 +432,12 @@ public class HomeViewModel extends BaseViewModel {
     public LiveData<String> getMonthExpense() { return monthExpense; }
     public LiveData<String> getMonthIncome() { return monthIncome; }
     public LiveData<Boolean> getHasBills() { return hasBills; }
-    public LiveData<String> getAdviceContent() { return adviceContent; }
     public LiveData<String> getRemainingBudget() { return remainingBudget; }
     public LiveData<Integer> getBudgetProgress() { return budgetProgress; }
     public LiveData<Integer> getBudgetProgressColor() { return budgetProgressColor; }
     public LiveData<String> getBudgetUsageText() { return budgetUsageText; }
     public LiveData<Boolean> getHasBudget() { return hasBudget; }
+    public LiveData<Boolean> isRefreshing() { return isRefreshing; }
 
     public static class Factory implements androidx.lifecycle.ViewModelProvider.Factory {
         private final Application application;
@@ -421,7 +448,8 @@ public class HomeViewModel extends BaseViewModel {
 
         @NonNull
         @Override
-        public <T extends androidx.lifecycle.ViewModel> T create(@NonNull Class<T> modelClass) {
+        @SuppressWarnings("unchecked")
+        public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
             if (modelClass.isAssignableFrom(HomeViewModel.class)) {
                 return (T) new HomeViewModel(application);
             }

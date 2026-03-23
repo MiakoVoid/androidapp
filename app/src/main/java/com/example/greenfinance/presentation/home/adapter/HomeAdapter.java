@@ -6,6 +6,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.greenfinance.R;
@@ -77,16 +78,29 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public void setHeaderData(HeaderData headerData) {
+        HeaderData oldHeader = this.headerData;
         this.headerData = headerData;
-        updateItems();
+        
+        List<Object> oldItems = new ArrayList<>(items);
+        if (items.isEmpty()) {
+            items.add(headerData != null ? headerData : createDefaultHeaderData());
+        } else {
+            items.set(0, headerData != null ? headerData : createDefaultHeaderData());
+        }
+        dispatchDiff(oldItems, items);
     }
 
     public void setHasBills(boolean hasBills) {
+        if (this.hasBills == hasBills) return;
         this.hasBills = hasBills;
-        updateItems();
+        
+        List<Object> oldItems = new ArrayList<>(items);
+        updateItemsList();
+        dispatchDiff(oldItems, items);
     }
 
     public void setItems(List<Object> groupedItems) {
+        List<Object> oldItems = new ArrayList<>(items);
         items.clear();
         items.add(headerData != null ? headerData : createDefaultHeaderData());
         if (groupedItems.isEmpty()) {
@@ -94,10 +108,11 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         } else {
             items.addAll(groupedItems);
         }
-        notifyDataSetChanged();
+        dispatchDiff(oldItems, items);
     }
 
     public void setBills(List<Bill> bills) {
+        List<Object> oldItems = new ArrayList<>(items);
         // 使用工具类对账单进行分组
         List<Object> groupedItems = BillDateGroupUtil.groupBillsByDate(bills);
         
@@ -109,7 +124,7 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         } else {
             items.addAll(groupedItems);
         }
-        notifyDataSetChanged();
+        dispatchDiff(oldItems, items);
     }
 
     private HeaderData createDefaultHeaderData() {
@@ -117,7 +132,7 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                 R.color.budget_sufficient, "请先设置预算");
     }
 
-    private void updateItems() {
+    private void updateItemsList() {
         if (items.isEmpty()) {
             items.add(headerData != null ? headerData : createDefaultHeaderData());
         } else {
@@ -133,8 +148,45 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             // 添加空状态视图
             items.add(new EmptyStateData("暂无账单", "请开始记账"));
         }
-        
-        notifyDataSetChanged();
+    }
+
+    private void dispatchDiff(List<Object> oldItems, List<Object> newItems) {
+        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldItems.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return newItems.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                Object oldItem = oldItems.get(oldItemPosition);
+                Object newItem = newItems.get(newItemPosition);
+                
+                if (oldItem.getClass() != newItem.getClass()) return false;
+                
+                if (oldItem instanceof Bill) {
+                    return ((Bill) oldItem).getId().equals(((Bill) newItem).getId());
+                } else if (oldItem instanceof BillHeader) {
+                    return ((BillHeader) oldItem).getDateText().equals(((BillHeader) newItem).getDateText());
+                } else if (oldItem instanceof HeaderData || oldItem instanceof EmptyStateData) {
+                    return true; // 头部和空状态只有一个
+                }
+                return false;
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                Object oldItem = oldItems.get(oldItemPosition);
+                Object newItem = newItems.get(newItemPosition);
+                return oldItem.equals(newItem);
+            }
+        });
+        diffResult.dispatchUpdatesTo(this);
     }
 
     @Override
@@ -232,6 +284,24 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             this.hasBudget = !"请先设置预算".equals(budgetUsageText);
         }
 
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (o == null || getClass() != o.getClass()) return false;
+            HeaderData that = (HeaderData) o;
+            return budgetProgress == that.budgetProgress &&
+                    budgetProgressColor == that.budgetProgressColor &&
+                    hasBudget == that.hasBudget &&
+                    java.util.Objects.equals(todayExpense, that.todayExpense) &&
+                    java.util.Objects.equals(monthExpense, that.monthExpense) &&
+                    java.util.Objects.equals(monthIncome, that.monthIncome) &&
+                    java.util.Objects.equals(budgetUsageText, that.budgetUsageText);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(todayExpense, monthExpense, monthIncome, budgetProgress, budgetProgressColor, budgetUsageText, hasBudget);
+        }
     }
 
     // 空状态数据类

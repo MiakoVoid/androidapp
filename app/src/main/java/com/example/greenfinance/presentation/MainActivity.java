@@ -24,6 +24,7 @@ import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.example.greenfinance.presentation.bill.view.ManualBillingActivity;
 import com.example.greenfinance.presentation.bill.view.ScreenCapturePermissionActivity;
+import com.example.greenfinance.presentation.bill.view.ScreenshotBillingActivity;
 import com.example.greenfinance.presentation.bill.view.TextBillingDialogFragment;
 import com.example.greenfinance.presentation.calendar.view.CalendarFragment;
 import com.example.greenfinance.presentation.home.view.HomeFragment;
@@ -493,12 +494,7 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
      * 跳转到截图记账页面
      */
     private void navigateToScreenshotBilling() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
-            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
-            startActivity(intent);
-            return;
-        }
-        Intent intent = new Intent(this, ScreenCapturePermissionActivity.class);
+        Intent intent = new Intent(this, ScreenshotBillingActivity.class);
         startActivity(intent);
     }
     
@@ -517,10 +513,15 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void finish() {
         try {
             super.finish();
-            overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, R.anim.fade_in, R.anim.fade_out);
+            } else {
+                overridePendingTransition(R.anim.fade_in, R.anim.fade_out);
+            }
         } catch (Exception e) {
             Log.e(TAG, "Error finishing activity", e);
             super.finish();

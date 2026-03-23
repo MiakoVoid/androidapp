@@ -29,10 +29,11 @@ import com.example.greenfinance.R;
 import com.example.greenfinance.common.util.ImagePreprocessor;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
+import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.SystemConfigRepositoryImpl;
 import com.example.greenfinance.presentation.bill.view.OcrResultConfirmActivity;
 import com.google.android.gms.tasks.Task;
-import com.google.gson.Gson;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -205,7 +206,24 @@ public class ScreenshotObserverService extends Service {
                 observeOnce(aiRepository.parseOcrLines(lines), response -> {
                     if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
                         Bill bill = response.getData().get(0);
-                        notifyUser(bill);
+                        
+                        // 检查系统配置是否自动创建分类
+                        SystemConfigRepositoryImpl configRepo = SystemConfigRepositoryImpl.getInstance();
+                        observeOnce(configRepo.getConfigValue("autoCreateCategory"), configResp -> {
+                            boolean autoCreate = false;
+                            if (configResp != null && configResp.isSuccess() && configResp.getData() != null) {
+                                autoCreate = "1".equals(configResp.getData().trim());
+                            }
+                            
+                            if (autoCreate) {
+                                // 如果 check 为 1，理论上不弹出确认框，后端已处理
+                                // 这里可以通过通知告知用户已自动创建
+                                Log.d(TAG, "Auto-create enabled, bill processed background");
+                                notifyUser(bill); 
+                            } else {
+                                notifyUser(bill);
+                            }
+                        });
                     } else {
                         Log.e(TAG, "AI Parsing failed or returned empty data");
                         new Handler(Looper.getMainLooper()).post(() -> 

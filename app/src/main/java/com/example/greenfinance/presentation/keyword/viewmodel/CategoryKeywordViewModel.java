@@ -5,6 +5,8 @@ import android.app.Application;
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
+import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.common.util.KeywordValidator;
 import com.example.greenfinance.data.model.Category;
@@ -67,7 +69,7 @@ public class CategoryKeywordViewModel extends BaseViewModel {
         _loading.setValue(true);
         _error.setValue(null);
         _empty.setValue(false);
-        observeOnce(repository.list(page, pageSize, query, sortBy, order), this::handleListFirstPage);
+        observeOnce(repository.list(page, pageSize, query, null, null, null, null), this::handleListFirstPage);
     }
 
     public void loadMore() {
@@ -80,7 +82,7 @@ public class CategoryKeywordViewModel extends BaseViewModel {
             return;
         }
         _paging.setValue(true);
-        observeOnce(repository.list(page + 1, pageSize, query, sortBy, order), this::handleListMore);
+        observeOnce(repository.list(page + 1, pageSize, query, null, null, null, null), this::handleListMore);
     }
 
     public void setQuery(String q) {
@@ -105,11 +107,10 @@ public class CategoryKeywordViewModel extends BaseViewModel {
     }
 
     public LiveData<BaseResponse<CategoryKeyword>> createKeyword(String rawKeyword) {
-        MutableLiveData<BaseResponse<CategoryKeyword>> liveData = new MutableLiveData<>();
-        return createKeyword(rawKeyword, null, 3, null, null);
+        return createKeyword(rawKeyword, null, 3, null, null, 50);
     }
 
-    public LiveData<BaseResponse<CategoryKeyword>> createKeyword(String rawKeyword, String rawMatchValue, Integer type, Long categoryId, Long subCategoryId) {
+    public LiveData<BaseResponse<CategoryKeyword>> createKeyword(String rawKeyword, String rawMatchValue, Integer type, Long categoryId, Long subCategoryId, Integer weight) {
         MutableLiveData<BaseResponse<CategoryKeyword>> liveData = new MutableLiveData<>();
         String keyword = KeywordValidator.sanitize(rawKeyword);
         String err = KeywordValidator.validate(keyword);
@@ -144,7 +145,7 @@ public class CategoryKeywordViewModel extends BaseViewModel {
         body.setCategoryId(categoryId);
         body.setSubCategoryId(subCategoryId);
         body.setStatus(1);
-        body.setWeight(50);
+        body.setWeight(weight != null ? weight : 50);
 
         observeOnce(repository.create(body), resp -> {
             liveData.setValue(resp);
@@ -600,7 +601,8 @@ public class CategoryKeywordViewModel extends BaseViewModel {
 
         @NonNull
         @Override
-        public <T extends androidx.lifecycle.ViewModel> T create(@NonNull Class<T> modelClass) {
+        @SuppressWarnings("unchecked")
+        public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
             if (modelClass.isAssignableFrom(CategoryKeywordViewModel.class)) {
                 return (T) new CategoryKeywordViewModel(application);
             }

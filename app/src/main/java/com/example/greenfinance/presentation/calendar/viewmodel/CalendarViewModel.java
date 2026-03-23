@@ -29,7 +29,7 @@ public class CalendarViewModel extends BaseViewModel {
 
     public CalendarViewModel(@NonNull Application application) {
         super(application);
-        billRepository = BillRepositoryImpl.getInstance();
+        billRepository = BillRepositoryImpl.getInstance(application);
         calendarSummaryRepository = new CalendarSummaryRepositoryImpl(billRepository, SystemConfigRepositoryImpl.getInstance());
         
         selectedDate = Calendar.getInstance();

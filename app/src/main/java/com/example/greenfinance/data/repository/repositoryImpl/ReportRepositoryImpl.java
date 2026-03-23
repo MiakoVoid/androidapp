@@ -3,6 +3,8 @@ package com.example.greenfinance.data.repository.repositoryImpl;
 import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
+import com.example.greenfinance.data.local.AppDatabase;
+import com.example.greenfinance.data.local.dao.FinancialAdviceDao;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.CategoryExpense;
 import com.example.greenfinance.data.model.DailyExpense;
@@ -15,7 +17,9 @@ import com.example.greenfinance.data.remote.api.ReportService;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 import com.example.greenfinance.data.repository.ReportRepository;
+import android.content.Context;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -23,6 +27,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -33,13 +39,16 @@ public class ReportRepositoryImpl implements ReportRepository {
     private final BillService billService;
     private final ReportService reportService;
     private final AiService aiService;
+    private final FinancialAdviceDao adviceDao;
+    private final Executor executor = Executors.newSingleThreadExecutor();
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
 
-    private ReportRepositoryImpl() {
+    private ReportRepositoryImpl(Context context) {
         try {
             billService = ApiClient.getBillService();
             reportService = ApiClient.getReportService();
             aiService = ApiClient.getAiService();
+            adviceDao = AppDatabase.getInstance(context).financialAdviceDao();
             Log.d(TAG, "ReportRepositoryImpl initialized successfully");
         } catch (Exception e) {
             Log.e(TAG, "Failed to initialize ReportRepositoryImpl", e);
@@ -47,9 +56,9 @@ public class ReportRepositoryImpl implements ReportRepository {
         }
     }
 
-    public static ReportRepositoryImpl getInstance() {
+    public static ReportRepositoryImpl getInstance(Context context) {
         if (instance == null) {
-            instance = new ReportRepositoryImpl();
+            instance = new ReportRepositoryImpl(context);
         }
         return instance;
     }
@@ -117,6 +126,11 @@ public class ReportRepositoryImpl implements ReportRepository {
                 @Override
                 public void onResponse(Call<BaseResponse<FinancialAdvice>> call, Response<BaseResponse<FinancialAdvice>> response) {
                     if (response.isSuccessful() && response.body() != null) {
+                        FinancialAdvice advice = response.body().getData();
+                        if (advice != null) {
+                            android.util.Log.d("ReportRepository", "getFinancialAdvice: aiAdvice=" + advice.getAiAdvice());
+                            android.util.Log.d("ReportRepository", "getFinancialAdvice: localAdvice=" + advice.getLocalAdvice());
+                        }
                         liveData.setValue(response.body());
                     } else {
                         fetchAdviceFromAi(liveData);
@@ -143,6 +157,11 @@ public class ReportRepositoryImpl implements ReportRepository {
             @Override
             public void onResponse(Call<BaseResponse<FinancialAdvice>> call, Response<BaseResponse<FinancialAdvice>> response) {
                 if (response.isSuccessful() && response.body() != null) {
+                    FinancialAdvice advice = response.body().getData();
+                    if (advice != null) {
+                        android.util.Log.d("ReportRepository", "fetchAdviceFromAi: aiAdvice=" + advice.getAiAdvice());
+                        android.util.Log.d("ReportRepository", "fetchAdviceFromAi: localAdvice=" + advice.getLocalAdvice());
+                    }
                     liveData.setValue(response.body());
                 } else {
                     liveData.setValue(errorAdvice("获取建议失败"));
@@ -179,6 +198,16 @@ public class ReportRepositoryImpl implements ReportRepository {
             }
         });
         return liveData;
+    }
+
+    @Override
+    public LiveData<FinancialAdvice> getFinancialAdviceFromLocal(int year, int month) {
+        return adviceDao.getAdviceByMonth(year, month);
+    }
+
+    @Override
+    public void saveFinancialAdviceToLocal(FinancialAdvice advice) {
+        executor.execute(() -> adviceDao.insertAdvice(advice));
     }
 
     private BaseResponse<FinancialAdvice> errorAdvice(String msg) {
@@ -239,8 +268,8 @@ public class ReportRepositoryImpl implements ReportRepository {
                 CategoryExpense ce = new CategoryExpense();
                 ce.setCategoryName(entry.getKey());
                 ce.setAmount(amt.doubleValue());
-                BigDecimal pct = amt.multiply(new BigDecimal("100")).divide(total, 2, BigDecimal.ROUND_HALF_UP);
-                ce.setPercentage(pct.doubleValue());
+                BigDecimal pct = amt.multiply(new BigDecimal("100")).divide(total, 2, RoundingMode.HALF_UP);
+                ce.setPercentage(String.format(java.util.Locale.CHINA, "%.2f%%", pct.doubleValue()));
                 out.add(ce);
             }
             out.sort((a, b) -> {

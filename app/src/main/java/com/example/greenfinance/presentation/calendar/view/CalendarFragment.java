@@ -19,7 +19,6 @@ import com.example.greenfinance.databinding.FragmentCalendarBinding;
 import com.example.greenfinance.presentation.bill.adapter.BillAdapter;
 import com.example.greenfinance.presentation.calendar.adapter.CalendarAdapter;
 import com.example.greenfinance.presentation.calendar.viewmodel.CalendarViewModel;
-import com.google.android.material.appbar.AppBarLayout;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -78,7 +77,11 @@ public class CalendarFragment extends Fragment {
         binding.rvCalendarDays.setAdapter(calendarAdapter);
         
         billAdapter = new BillAdapter(bill -> {
-            // 跳转到账单详情
+            if (bill != null && bill.getId() != null) {
+                android.content.Intent intent = new android.content.Intent(getContext(), com.example.greenfinance.presentation.bill.view.BillDetailActivity.class);
+                intent.putExtra("id", bill.getId());
+                startActivity(intent);
+            }
         });
         binding.rvDailyBills.setLayoutManager(new LinearLayoutManager(getContext()));
         binding.rvDailyBills.setAdapter(billAdapter);
@@ -240,7 +243,6 @@ public class CalendarFragment extends Fragment {
     private void updateDailySummary() {
         if (selectedDate == null) return;
         SimpleDateFormat sdf = new SimpleDateFormat("M月d日", Locale.CHINA);
-        binding.tvDailyDate.setText(sdf.format(selectedDate.getTime()));
         
         List<com.example.greenfinance.data.model.Bill> bills = viewModel.getDailyBills().getValue();
         double dailyExpense = 0;
@@ -251,24 +253,6 @@ public class CalendarFragment extends Fragment {
                 else dailyIncome += bill.getAmount().doubleValue();
             }
         }
-        binding.tvExpense.setText(String.format(Locale.CHINA, "支：%.2f", dailyExpense));
-        binding.tvIncome.setText(String.format(Locale.CHINA, "收：%.2f", dailyIncome));
-    }
-        List<com.example.greenfinance.data.model.Bill> bills = viewModel.getDailyBills().getValue();
-        double income = 0;
-        double expense = 0;
-        if (bills != null) {
-            for (com.example.greenfinance.data.model.Bill bill : bills) {
-                if (bill.getType() == 1) {
-                    income += bill.getAmount().doubleValue();
-                } else if (bill.getType() == 2) {
-                    expense += bill.getAmount().doubleValue();
-                }
-            }
-        }
-        binding.tvIncome.setText(String.format(Locale.CHINA, "收：%.2f", income));
-        binding.tvExpense.setText(String.format(Locale.CHINA, "支：%.2f", expense));
-        binding.tvBalance.setText(String.format(Locale.CHINA, "余：%.2f", income - expense));
     }
 
     @Override

@@ -1,5 +1,6 @@
 package com.example.greenfinance.presentation.report.view;
 
+import android.graphics.Color;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -7,6 +8,7 @@ import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -24,9 +26,9 @@ import com.example.greenfinance.data.model.CategoryExpense;
 import com.example.greenfinance.data.model.DailyExpense;
 import com.example.greenfinance.data.model.ExpectedExpense;
 import com.example.greenfinance.data.model.FinancialAdvice;
+import com.example.greenfinance.presentation.report.view.ModernRingChart;
 import com.example.greenfinance.presentation.report.viewmodel.ReportViewModel;
 import com.github.mikephil.charting.charts.LineChart;
-import com.github.mikephil.charting.charts.PieChart;
 import com.github.mikephil.charting.components.AxisBase;
 import com.github.mikephil.charting.components.Description;
 import com.github.mikephil.charting.components.Legend;
@@ -34,15 +36,16 @@ import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
-import com.github.mikephil.charting.data.PieData;
-import com.github.mikephil.charting.data.PieDataSet;
-import com.github.mikephil.charting.data.PieEntry;
-import com.github.mikephil.charting.formatter.PercentFormatter;
 import com.github.mikephil.charting.formatter.ValueFormatter;
 import com.github.mikephil.charting.interfaces.datasets.ILineDataSet;
+import com.google.android.flexbox.FlexboxLayout;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
+
+import android.view.animation.RotateAnimation;
+import android.view.animation.Animation;
+import android.util.TypedValue;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -54,7 +57,7 @@ import java.util.Locale;
 public class ReportFragment extends Fragment {
 
     private SwipeRefreshLayout swipeRefreshLayout;
-    private PieChart pieChart;
+    private ModernRingChart modernRingChart;
     private LineChart lineChart;
     private View layoutPieEmpty;
     private View layoutTrendEmpty;
@@ -66,21 +69,24 @@ public class ReportFragment extends Fragment {
     private Spinner spinnerMonth;
     private TextView tvTotalIncome;
     private TextView tvTotalExpense;
-    private MaterialCardView cardComparison;
-    private TextView tvMomValue;
-    private com.google.android.material.progressindicator.LinearProgressIndicator progressBudget;
-    private TextView tvBudgetStatus;
-    private TextView tvBudgetPercent;
-    private MaterialCardView cardAdvice;
-    private TextView tvAdviceContent;
+    private TextView tvAiAdviceContent;
+    private TextView tvAdvicePlaceholder;
+    private com.google.android.material.card.MaterialCardView cardAdvice;
+    private View btnGetAiAdvice;
+    private TextView tvBtnText;
+    private ImageView ivRefreshIcon;
+    private com.google.android.material.progressindicator.CircularProgressIndicator progressAiAdvice;
     private MaterialCardView cardExpected;
     private LinearLayout containerExpected;
+    private FlexboxLayout layoutPieLegend;
     private View layoutSkeleton;
     private View layoutError;
     private View layoutContent;
     private TextView tvErrorMsg;
     private Button btnRetry;
     private ReportViewModel viewModel;
+    private int currentAdviceIndex = 0;
+    private FinancialAdvice lastAdvice;
 
     @Nullable
     @Override
@@ -94,7 +100,7 @@ public class ReportFragment extends Fragment {
         viewModel = new ViewModelProvider(this).get(ReportViewModel.class);
 
         swipeRefreshLayout = view.findViewById(R.id.swipe_refresh);
-        pieChart = view.findViewById(R.id.pie_chart);
+        modernRingChart = view.findViewById(R.id.modern_ring_chart);
         lineChart = view.findViewById(R.id.line_chart);
         layoutPieEmpty = view.findViewById(R.id.layout_pie_empty);
         layoutTrendEmpty = view.findViewById(R.id.layout_trend_empty);
@@ -106,15 +112,16 @@ public class ReportFragment extends Fragment {
         spinnerMonth = view.findViewById(R.id.spinner_month);
         tvTotalIncome = view.findViewById(R.id.tv_total_income);
         tvTotalExpense = view.findViewById(R.id.tv_total_expense);
-        cardComparison = view.findViewById(R.id.card_comparison);
-        tvMomValue = view.findViewById(R.id.tv_mom_value);
-        progressBudget = view.findViewById(R.id.progress_budget);
-        tvBudgetStatus = view.findViewById(R.id.tv_budget_status);
-        tvBudgetPercent = view.findViewById(R.id.tv_budget_percent);
-        cardAdvice = view.findViewById(R.id.card_advice);
-        tvAdviceContent = view.findViewById(R.id.tv_advice_content);
+        cardAdvice = view.findViewById(R.id.card_ai_advice);
+        tvAiAdviceContent = view.findViewById(R.id.tv_ai_advice_content);
+        tvAdvicePlaceholder = view.findViewById(R.id.tv_advice_placeholder);
+        btnGetAiAdvice = view.findViewById(R.id.btn_get_ai_advice);
+        tvBtnText = view.findViewById(R.id.tv_btn_text);
+        ivRefreshIcon = view.findViewById(R.id.iv_refresh_icon);
+        progressAiAdvice = view.findViewById(R.id.progress_ai_advice);
         cardExpected = view.findViewById(R.id.card_expected);
         containerExpected = view.findViewById(R.id.container_expected);
+        layoutPieLegend = view.findViewById(R.id.layout_pie_legend);
         layoutSkeleton = view.findViewById(R.id.layout_skeleton);
         layoutError = view.findViewById(R.id.layout_error);
         layoutContent = view.findViewById(R.id.layout_content);
@@ -125,8 +132,90 @@ public class ReportFragment extends Fragment {
         setupRefresh();
         setupToggle();
         setupPickers();
+        setupAdviceAction();
         setupRetry();
         observeViewModel();
+    }
+
+    private void setupAdviceAction() {
+        if (btnGetAiAdvice != null) {
+            btnGetAiAdvice.setOnClickListener(v -> {
+                if (lastAdvice == null) {
+                    // 第一次获取
+                    viewModel.fetchFinancialAdvice();
+                } else {
+                    // 循环展示
+                    currentAdviceIndex++;
+                    List<String> advices = parseAdvices(lastAdvice);
+                    if (currentAdviceIndex >= Math.min(advices.size(), 3) || currentAdviceIndex >= 3) {
+                        // 第四次或超过现有建议数量，重新获取
+                        currentAdviceIndex = 0;
+                        viewModel.fetchFinancialAdvice();
+                    } else {
+                        // 展示下一条
+                        renderCurrentAdvice(advices);
+                    }
+                }
+                // 播放旋转动画
+                rotateAdviceButton();
+            });
+        }
+    }
+
+    private void rotateAdviceButton() {
+        if (ivRefreshIcon == null) return;
+        RotateAnimation rotate = new RotateAnimation(0, 360,
+                Animation.RELATIVE_TO_SELF, 0.5f, Animation.RELATIVE_TO_SELF, 0.5f);
+        rotate.setDuration(500);
+        ivRefreshIcon.startAnimation(rotate);
+    }
+
+    private List<String> parseAdvices(FinancialAdvice advice) {
+        List<String> allAdvices = new ArrayList<>();
+        if (advice == null) return allAdvices;
+
+        // 优先解析 AI 建议
+        if (advice.getAiAdvice() != null && !advice.getAiAdvice().isEmpty()) {
+            String[] parts = advice.getAiAdvice().split("\n");
+            for (String part : parts) {
+                String clean = cleanAdviceText(part);
+                if (!clean.isEmpty()) allAdvices.add(clean);
+            }
+        }
+
+        // 补充本地建议
+        if (advice.getLocalAdvice() != null && !advice.getLocalAdvice().isEmpty()) {
+            String[] parts = advice.getLocalAdvice().split("\n");
+            for (String part : parts) {
+                String clean = cleanAdviceText(part);
+                if (!clean.isEmpty() && !allAdvices.contains(clean)) allAdvices.add(clean);
+            }
+        }
+        return allAdvices;
+    }
+
+    private String cleanAdviceText(String text) {
+        if (text == null) return "";
+        // 去除开头的 1. 2. 3. 或 1、 2、 3、 或 - 或 *
+        return text.trim().replaceAll("^[\\d\u4e00-\u9fa5]+[\\.、\\s:]+", "").trim()
+                .replaceAll("^[\\-\\*\\s]+", "").trim();
+    }
+
+    private void renderCurrentAdvice(List<String> advices) {
+        if (advices.isEmpty()) {
+            tvAdvicePlaceholder.setVisibility(View.VISIBLE);
+            tvAiAdviceContent.setVisibility(View.GONE);
+            if (tvBtnText != null) tvBtnText.setText("获取建议");
+            return;
+        }
+
+        int index = currentAdviceIndex % advices.size();
+        String displayContent = advices.get(index);
+
+        tvAdvicePlaceholder.setVisibility(View.GONE);
+        tvAiAdviceContent.setVisibility(View.VISIBLE);
+        tvAiAdviceContent.setText(displayContent);
+        if (tvBtnText != null) tvBtnText.setText("换一条");
     }
 
     private void setupRetry() {
@@ -152,12 +241,10 @@ public class ReportFragment extends Fragment {
                         viewModel.setDimension(ReportViewModel.Dimension.DAILY);
                         layoutDailyPicker.setVisibility(View.VISIBLE);
                         layoutMonthlyPicker.setVisibility(View.GONE);
-                        if (cardComparison != null) cardComparison.setVisibility(View.GONE);
                     } else if (checkedId == R.id.btn_monthly) {
                         viewModel.setDimension(ReportViewModel.Dimension.MONTHLY);
                         layoutDailyPicker.setVisibility(View.GONE);
                         layoutMonthlyPicker.setVisibility(View.VISIBLE);
-                        if (cardComparison != null) cardComparison.setVisibility(View.VISIBLE);
                     }
                 }
             });
@@ -165,49 +252,7 @@ public class ReportFragment extends Fragment {
     }
 
     private void setupCharts() {
-        setupPieChart();
         setupLineChart();
-    }
-
-    private void setupPieChart() {
-        if (pieChart == null) return;
-        int onSurface = MaterialColors.getColor(pieChart, com.google.android.material.R.attr.colorOnSurface);
-        int onSurfaceVariant = MaterialColors.getColor(pieChart, com.google.android.material.R.attr.colorOnSurfaceVariant);
-
-        pieChart.setUsePercentValues(true);
-        pieChart.setDrawHoleEnabled(true);
-        pieChart.setHoleRadius(55f); // 增大孔径，呈现环状效果
-        pieChart.setTransparentCircleRadius(60f);
-        pieChart.setHoleColor(android.graphics.Color.TRANSPARENT);
-        
-        pieChart.setCenterText("总支出\n¥0.00");
-        pieChart.setCenterTextSize(16f);
-        pieChart.setCenterTextColor(onSurface);
-        
-        pieChart.setEntryLabelColor(onSurface);
-        pieChart.setEntryLabelTextSize(11f);
-        pieChart.setDrawEntryLabels(false); // 不在切片内部显示分类名称
-        
-        // 关键：增大 ExtraOffsets，为外部引线和标签留出足够的显示空间，避免被裁剪
-        pieChart.setExtraOffsets(35f, 15f, 35f, 15f); 
-        
-        // 避免重叠：设置扇区最小角度
-        pieChart.setMinAngleForSlices(12f);
-
-        Description desc = new Description();
-        desc.setEnabled(false);
-        pieChart.setDescription(desc);
-
-        Legend legend = pieChart.getLegend();
-        legend.setEnabled(true);
-        legend.setTextColor(onSurface);
-        legend.setVerticalAlignment(Legend.LegendVerticalAlignment.BOTTOM);
-        legend.setHorizontalAlignment(Legend.LegendHorizontalAlignment.CENTER);
-        legend.setOrientation(Legend.LegendOrientation.HORIZONTAL);
-        legend.setWordWrapEnabled(true);
-        legend.setDrawInside(false);
-        legend.setYOffset(15f);
-        legend.setTextSize(12f);
     }
 
     private void setupLineChart() {
@@ -297,10 +342,20 @@ public class ReportFragment extends Fragment {
         viewModel.getSelectedDate().observe(getViewLifecycleOwner(), date -> tvSelectedDate.setText(date));
         viewModel.getTotalIncome().observe(getViewLifecycleOwner(), val -> tvTotalIncome.setText(String.format(Locale.CHINA, "¥%.2f", val)));
         viewModel.getTotalExpense().observe(getViewLifecycleOwner(), val -> tvTotalExpense.setText(String.format(Locale.CHINA, "¥%.2f", val)));
-        viewModel.getMomValue().observe(getViewLifecycleOwner(), val -> tvMomValue.setText(val));
-        viewModel.getCurrentBudget().observe(getViewLifecycleOwner(), this::renderBudget);
         viewModel.getFinancialAdvice().observe(getViewLifecycleOwner(), this::renderAdvice);
         viewModel.getExpectedExpenses().observe(getViewLifecycleOwner(), this::renderExpectedExpenses);
+        
+        viewModel.getAdviceLoading().observe(getViewLifecycleOwner(), isLoading -> {
+            if (isLoading != null) {
+                if (btnGetAiAdvice != null) btnGetAiAdvice.setVisibility(isLoading ? View.GONE : View.VISIBLE);
+                if (progressAiAdvice != null) progressAiAdvice.setVisibility(isLoading ? View.VISIBLE : View.GONE);
+                if (isLoading) {
+                    tvAdvicePlaceholder.setText("正在深度分析您的财务数据，请稍候...");
+                    tvAdvicePlaceholder.setVisibility(View.VISIBLE);
+                    tvAiAdviceContent.setVisibility(View.GONE);
+                }
+            }
+        });
         
         viewModel.loading.observe(getViewLifecycleOwner(), loading -> {
             boolean isLoading = loading != null && loading;
@@ -320,9 +375,12 @@ public class ReportFragment extends Fragment {
 
     private void updateUiState(boolean isLoading, boolean hasError) {
         if (isLoading) {
-            if (layoutSkeleton != null) layoutSkeleton.setVisibility(View.VISIBLE);
+            // 刷新时不显示骨架屏，只在初次加载且内容为空时显示
+            if (layoutSkeleton != null && (layoutContent == null || layoutContent.getVisibility() != View.VISIBLE)) {
+                layoutSkeleton.setVisibility(View.VISIBLE);
+                if (layoutContent != null) layoutContent.setVisibility(View.GONE);
+            }
             if (layoutError != null) layoutError.setVisibility(View.GONE);
-            if (layoutContent != null) layoutContent.setVisibility(View.GONE);
         } else if (hasError) {
             if (layoutSkeleton != null) layoutSkeleton.setVisibility(View.GONE);
             if (layoutError != null) layoutError.setVisibility(View.VISIBLE);
@@ -335,39 +393,14 @@ public class ReportFragment extends Fragment {
     }
 
     private void renderAdvice(FinancialAdvice advice) {
-        if (cardAdvice == null || tvAdviceContent == null) return;
-        if (advice != null && advice.getContent() != null && !advice.getContent().isEmpty()) {
-            cardAdvice.setVisibility(View.VISIBLE);
-            tvAdviceContent.setText(advice.getContent());
-        } else {
-            cardAdvice.setVisibility(View.GONE);
-        }
-    }
+        if (cardAdvice == null || tvAiAdviceContent == null || tvAdvicePlaceholder == null) return;
+        
+        cardAdvice.setVisibility(View.VISIBLE);
+        this.lastAdvice = advice;
+        this.currentAdviceIndex = 0; // 拿到新数据，重置索引
 
-    private void renderBudget(com.example.greenfinance.data.model.Budget budget) {
-        if (progressBudget == null || tvBudgetStatus == null || tvBudgetPercent == null) return;
-        
-        double expense = viewModel.getTotalExpense().getValue() != null ? viewModel.getTotalExpense().getValue() : 0.0;
-        double budgetAmount = (budget != null && budget.getAmount() != null) ? budget.getAmount() : 0.0;
-        
-        if (budgetAmount > 0) {
-            int percent = (int) (expense * 100 / budgetAmount);
-            progressBudget.setProgress(Math.min(percent, 100));
-            tvBudgetStatus.setText(String.format(Locale.CHINA, "本月支出 ¥%.2f / 预算 ¥%.2f", expense, budgetAmount));
-            tvBudgetPercent.setText(percent + "%");
-            
-            if (percent >= 100) {
-                progressBudget.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.expense_color));
-            } else if (percent >= 80) {
-                progressBudget.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.warning_color));
-            } else {
-                progressBudget.setIndicatorColor(ContextCompat.getColor(requireContext(), R.color.primary_color));
-            }
-        } else {
-            progressBudget.setProgress(0);
-            tvBudgetStatus.setText(String.format(Locale.CHINA, "本月支出 ¥%.2f / 未设置预算", expense));
-            tvBudgetPercent.setText("0%");
-        }
+        List<String> advices = parseAdvices(advice);
+        renderCurrentAdvice(advices);
     }
 
     private void renderExpectedExpenses(List<ExpectedExpense> expenses) {
@@ -380,7 +413,7 @@ public class ReportFragment extends Fragment {
                 TextView tvLabel = itemView.findViewById(R.id.tv_label);
                 TextView tvValue = itemView.findViewById(R.id.tv_value);
                 
-                String merchant = expense.getMerchant() != null ? expense.getMerchant() : "未知商户";
+                String merchant = expense.getRemark() != null ? expense.getRemark() : "预计支出";
                 String amount = String.format(Locale.CHINA, "¥%.2f", expense.getAmount());
                 tvLabel.setText(merchant);
                 tvValue.setText(amount);
@@ -394,76 +427,90 @@ public class ReportFragment extends Fragment {
     }
 
     private void renderPieChart(List<CategoryExpense> data) {
-        if (pieChart == null || layoutPieEmpty == null) return;
+        if (modernRingChart == null || layoutPieEmpty == null || layoutPieLegend == null) return;
         if (data == null || data.isEmpty()) {
             layoutPieEmpty.setVisibility(View.VISIBLE);
-            pieChart.setVisibility(View.GONE);
-            pieChart.clear();
-            pieChart.invalidate();
+            modernRingChart.setVisibility(View.GONE);
+            layoutPieLegend.setVisibility(View.GONE);
             return;
         }
         
         double total = 0;
-        List<PieEntry> entries = new ArrayList<>();
         for (CategoryExpense item : data) {
             if (item == null || item.getAmount() == null || item.getAmount() <= 0) continue;
-            entries.add(new PieEntry(item.getAmount().floatValue(), item.getCategoryName() != null ? item.getCategoryName() : ""));
             total += item.getAmount();
         }
         
-        if (entries.isEmpty()) {
+        if (total <= 0) {
             layoutPieEmpty.setVisibility(View.VISIBLE);
-            pieChart.setVisibility(View.GONE);
-            pieChart.clear();
-            pieChart.invalidate();
+            modernRingChart.setVisibility(View.GONE);
+            layoutPieLegend.setVisibility(View.GONE);
             return;
         }
         
         layoutPieEmpty.setVisibility(View.GONE);
-        pieChart.setVisibility(View.VISIBLE);
+        modernRingChart.setVisibility(View.VISIBLE);
+        layoutPieLegend.setVisibility(View.VISIBLE);
         
-        // 更新中心文字显示总支出
-        pieChart.setCenterText(String.format(Locale.CHINA, "总支出\n¥%.2f", total));
+        modernRingChart.setData(data, String.format(Locale.CHINA, "¥%.2f", total));
+        renderPieLegend(data);
+    }
+
+    private void renderPieLegend(List<CategoryExpense> data) {
+        if (layoutPieLegend == null) return;
+        layoutPieLegend.removeAllViews();
         
-        PieDataSet dataSet = new PieDataSet(entries, "");
-        dataSet.setColors(new int[]{
-                R.color.chart_color_1, R.color.chart_color_2, R.color.chart_color_3, R.color.chart_color_4,
-                R.color.chart_color_5, R.color.chart_color_6, R.color.chart_color_7, R.color.chart_color_8
-        }, requireContext());
-        
-        dataSet.setSliceSpace(2f); 
-        dataSet.setSelectionShift(12f); // 选中时稍微偏移，更有层次感
-        
-        // 数值和分类标签全部显示在外部，并启用引线标注
-        dataSet.setXValuePosition(PieDataSet.ValuePosition.OUTSIDE_SLICE);
-        dataSet.setYValuePosition(PieDataSet.ValuePosition.OUTSIDE_SLICE);
-        
-        // 关键配置：引线样式
-        dataSet.setValueLinePart1OffsetPercentage(80.f); // 起点偏移，靠近边缘
-        dataSet.setValueLinePart1Length(0.35f); // 第一段长度
-        dataSet.setValueLinePart2Length(0.45f); // 第二段长度，保持紧凑
-        dataSet.setUsingSliceColorAsValueLineColor(true); // 引线颜色与扇区同步，提升视觉连贯性
-        dataSet.setValueLineVariableLength(true); // 根据扇区大小自动调节引线长度
-        dataSet.setValueLineWidth(1.5f); // 增加引线宽度，更易识别
-        
-        PieData pieData = new PieData(dataSet);
-        // 自定义数值格式：显示“分类 百分比%”，并在外部通过引线展示
-        pieData.setValueFormatter(new ValueFormatter() {
-            @Override
-            public String getPieLabel(float value, PieEntry entry) {
-                if (entry == null) return "";
-                // 如果占比太小（小于 1%），则不显示文字以防拥挤，用户可通过点击查看详情
-                if (value < 1.0f) return "";
-                return entry.getLabel() + " " + String.format(Locale.CHINA, "%.1f%%", value);
+        // 仅展示前 10 个主要分类，避免列表过长
+        int count = Math.min(data.size(), 10);
+        int[] colors = {
+            MaterialColors.getColor(modernRingChart, com.google.android.material.R.attr.colorPrimary),
+            MaterialColors.getColor(modernRingChart, com.google.android.material.R.attr.colorTertiary),
+            MaterialColors.getColor(modernRingChart, com.google.android.material.R.attr.colorSecondary),
+            MaterialColors.getColor(modernRingChart, com.google.android.material.R.attr.colorError),
+            MaterialColors.getColor(modernRingChart, com.google.android.material.R.attr.colorTertiaryContainer),
+            Color.parseColor("#FF8A65"),
+            Color.parseColor("#4DB6AC"),
+            Color.parseColor("#7986CB"),
+            Color.parseColor("#D4E157"),
+            Color.parseColor("#F06292")
+        };
+
+        for (int i = 0; i < count; i++) {
+            CategoryExpense item = data.get(i);
+            View legendItem = LayoutInflater.from(requireContext()).inflate(R.layout.item_chart_legend, layoutPieLegend, false);
+            
+            // 为图例项添加间距，使其在换行排列时更美观
+            FlexboxLayout.LayoutParams lp = (FlexboxLayout.LayoutParams) legendItem.getLayoutParams();
+            if (lp == null) {
+                lp = new FlexboxLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             }
-        });
-        pieData.setValueTextSize(10.5f); // 减小字体，适应手机端紧凑布局
-        pieData.setValueTextColor(MaterialColors.getColor(pieChart, com.google.android.material.R.attr.colorOnSurface));
-        
-        pieChart.setData(pieData);
-        // 增加动态入场动画效果，提升体验感
-        pieChart.animateY(1200, com.github.mikephil.charting.animation.Easing.EaseInOutQuad);
-        pieChart.invalidate();
+            int horizontalMargin = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 8, getResources().getDisplayMetrics());
+            int verticalMargin = (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4, getResources().getDisplayMetrics());
+            lp.setMargins(horizontalMargin, verticalMargin, horizontalMargin, verticalMargin);
+            legendItem.setLayoutParams(lp);
+
+            View colorDot = legendItem.findViewById(R.id.view_color_dot);
+            TextView tvName = legendItem.findViewById(R.id.tv_category_name);
+            TextView tvPercent = legendItem.findViewById(R.id.tv_percentage);
+            
+            android.graphics.drawable.GradientDrawable dotBg = (android.graphics.drawable.GradientDrawable) 
+                    ContextCompat.getDrawable(requireContext(), R.drawable.bg_circle_dot);
+            if (dotBg != null) {
+                dotBg.setColor(colors[i % colors.length]);
+                colorDot.setBackground(dotBg);
+            }
+            
+            tvName.setText(item.getCategoryName());
+            
+            // 处理百分比显示，后端返回的是 String 带有 %
+            String percentageText = item.getPercentage();
+            if (percentageText == null || percentageText.isEmpty()) {
+                percentageText = "0.0%";
+            }
+            tvPercent.setText(percentageText);
+            
+            layoutPieLegend.addView(legendItem);
+        }
     }
 
     private void renderLineChart(List<DailyExpense> data) {

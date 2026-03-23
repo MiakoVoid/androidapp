@@ -40,11 +40,7 @@
         <item name="android:colorBackground">@color/background_color</item>
         <item name="colorOnBackground">@color/text_primary</item>
 
-        <!-- Material 3 Button Colors Customization -->
-        <item name="colorSecondaryContainer">@color/light_grey_green</item>
-        <item name="colorOnSecondaryContainer">@color/text_primary</item>
-        <item name="colorTertiaryContainer">@color/white</item>
-        <item name="colorOnTertiaryContainer">@color/text_primary</item>
+
 
         <!-- Text colors. -->
         <item name="android:textColorPrimary">@color/text_primary</item>
@@ -66,6 +62,15 @@
     </style>
 
     <style name="Theme.GreenFinance.Dialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:windowMinWidthMajor">90%</item>
+        <item name="android:windowMinWidthMinor">90%</item>
+        
         <item name="colorPrimary">@color/primary_color</item>
         <item name="colorOnPrimary">@color/white</item>
         <item name="colorSurface">@color/surface_color</item>
@@ -90,6 +95,7 @@
         <item name="android:textColor">@color/text_primary</item>
         <item name="iconTint">@color/text_primary</item>
         <item name="strokeColor">@color/border_color</item>
+        <item name="backgroundColor">@color/background_color</item>
         <item name="strokeWidth">1dp</item>
     </style>
 

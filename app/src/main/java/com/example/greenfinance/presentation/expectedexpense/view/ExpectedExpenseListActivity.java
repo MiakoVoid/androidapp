@@ -105,7 +105,7 @@ public class ExpectedExpenseListActivity extends AppCompatActivity implements Ex
     private void observeViewModel() {
         viewModel.getExpenses().observe(this, expenses -> {
             adapter.submitList(expenses);
-            if (expenses.isEmpty()) {
+            if (expenses == null || expenses.isEmpty()) {
                 binding.layoutState.setVisibility(View.VISIBLE);
                 binding.tvStateTitle.setText("暂无记录");
                 binding.tvStateMessage.setText("该时间段内暂无记录");

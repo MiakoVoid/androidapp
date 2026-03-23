@@ -15,8 +15,9 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.example.greenfinance.databinding.ActivityExpectedExpenseHistoryBinding;
-import com.example.greenfinance.presentation.expectedexpense.adapter.ExpectedExpenseAdapter;
+import com.example.greenfinance.R;
 import com.example.greenfinance.presentation.expectedexpense.viewmodel.ExpectedExpenseHistoryViewModel;
+import com.example.greenfinance.presentation.expectedexpense.adapter.ExpectedExpenseAdapter;
 
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -53,44 +54,55 @@ public class ExpectedExpenseHistoryActivity extends AppCompatActivity {
 
     private void setupMonthPicker() {
         updateMonthButtonText();
-        binding.btnMonth_picker.setOnClickListener(v -> {
-            showMonthPickerDialog();
+        binding.btnMonthPicker.setOnClickListener(v -> {
+            showWheelMonthPickerDialog();
         });
     }
 
-    private void showMonthPickerDialog() {
-        // 使用项目中已有的日期选择器或简单的自定义选择器
-        // 鉴于 MaterialDatePicker 不直接支持月视图，这里使用简单的系统选择器或自定义对话框
-        android.app.DatePickerDialog dpd = new android.app.DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
-            viewModel.setYearMonth(year, month + 1);
-            updateMonthButtonText();
-        }, viewModel.getYear(), viewModel.getMonth() - 1, 1);
-        
-        // 尝试只显示年和月（部分 Android 版本生效）
-        try {
-            java.lang.reflect.Field[] fields = dpd.getClass().getDeclaredFields();
-            for (java.lang.reflect.Field field : fields) {
-                if (field.getName().equals("mDatePicker")) {
-                    field.setAccessible(true);
-                    android.widget.DatePicker datePicker = (android.widget.DatePicker) field.get(dpd);
-                    if (datePicker != null) {
-                        // 隐藏日
-                        int daySpinnerId = android.content.res.Resources.getSystem().getIdentifier("day", "id", "android");
-                        if (daySpinnerId != 0) {
-                            View daySpinner = datePicker.findViewById(daySpinnerId);
-                            if (daySpinner != null) daySpinner.setVisibility(View.GONE);
-                        }
-                    }
-                }
-            }
-        } catch (Exception ignored) {}
+    private void showWheelMonthPickerDialog() {
+        View view = getLayoutInflater().inflate(R.layout.dialog_month_picker, null);
+        android.widget.NumberPicker yearPicker = view.findViewById(R.id.year_picker);
+        android.widget.NumberPicker monthPicker = view.findViewById(R.id.month_picker);
+        com.google.android.material.button.MaterialButton btnCancel = view.findViewById(R.id.btn_cancel);
+        com.google.android.material.button.MaterialButton btnConfirm = view.findViewById(R.id.btn_confirm);
 
-        dpd.setTitle("选择查询月份");
-        dpd.show();
+        int currentYear = viewModel.getYear();
+        int currentMonth = viewModel.getMonth();
+
+        // 配置年份滚轮：显示最近 10 年
+        yearPicker.setMinValue(currentYear - 5);
+        yearPicker.setMaxValue(currentYear + 5);
+        yearPicker.setValue(currentYear);
+        yearPicker.setWrapSelectorWheel(false);
+
+        // 配置月份滚轮
+        monthPicker.setMinValue(1);
+        monthPicker.setMaxValue(12);
+        monthPicker.setValue(currentMonth);
+        monthPicker.setWrapSelectorWheel(true);
+
+        androidx.appcompat.app.AlertDialog dialog = new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setView(view)
+                .create();
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+        btnConfirm.setOnClickListener(v -> {
+            viewModel.setYearMonth(yearPicker.getValue(), monthPicker.getValue());
+            updateMonthButtonText();
+            dialog.dismiss();
+        });
+
+        dialog.show();
     }
 
     private void updateMonthButtonText() {
-        binding.btnMonth_picker.setText(String.format(java.util.Locale.CHINA, "%d年%02d月", viewModel.getYear(), viewModel.getMonth()));
+        // 使用 yy-MM 格式显示
+        int shortYear = viewModel.getYear() % 100;
+        binding.btnMonthPicker.setText(String.format(java.util.Locale.CHINA, "%02d-%02d", shortYear, viewModel.getMonth()));
     }
 
     private void initToolbar() {

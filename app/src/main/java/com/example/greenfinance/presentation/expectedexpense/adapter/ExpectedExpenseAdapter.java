@@ -32,22 +32,26 @@ public class ExpectedExpenseAdapter extends RecyclerView.Adapter<ExpectedExpense
     }
 
     public void submitList(List<ExpectedExpense> newList) {
+        if (newList == null) {
+            newList = new ArrayList<>();
+        }
+        final List<ExpectedExpense> finalNewList = newList;
         DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
             @Override
             public int getOldListSize() { return items.size(); }
             @Override
-            public int getNewListSize() { return newList.size(); }
+            public int getNewListSize() { return finalNewList.size(); }
             @Override
             public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                return items.get(oldItemPosition).getId() == newList.get(newItemPosition).getId();
+                return items.get(oldItemPosition).getId() == finalNewList.get(newItemPosition).getId();
             }
             @Override
             public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                return items.get(oldItemPosition).equals(newList.get(newItemPosition));
+                return items.get(oldItemPosition).equals(finalNewList.get(newItemPosition));
             }
         });
         items.clear();
-        items.addAll(newList);
+        items.addAll(finalNewList);
         result.dispatchUpdatesTo(this);
     }
 

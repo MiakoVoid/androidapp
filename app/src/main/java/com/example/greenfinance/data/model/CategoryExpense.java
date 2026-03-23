@@ -2,6 +2,9 @@ package com.example.greenfinance.data.model;
 
 import com.google.gson.annotations.SerializedName;
 
+import lombok.Data;
+
+@Data
 public class CategoryExpense {
     @SerializedName(value = "categoryId", alternate = {"id"})
     private Long categoryId;
@@ -10,37 +13,21 @@ public class CategoryExpense {
     @SerializedName(value = "amount", alternate = {"expense", "totalExpense", "value", "total"})
     private Double amount;
     @SerializedName(value = "percentage", alternate = {"percent", "ratio"})
-    private Double percentage;
+    private String percentage;
 
-    public Long getCategoryId() {
-        return categoryId;
+    /**
+     * 获取数值形式的百分比（例如 48.24% 返回 48.24）
+     */
+    public double getPercentageValue() {
+        if (percentage == null || percentage.isEmpty()) {
+            return 0.0;
+        }
+        try {
+            String clean = percentage.replace("%", "").trim();
+            return Double.parseDouble(clean);
+        } catch (Exception e) {
+            return 0.0;
+        }
     }
 
-    public void setCategoryId(Long categoryId) {
-        this.categoryId = categoryId;
-    }
-
-    public String getCategoryName() {
-        return categoryName;
-    }
-
-    public void setCategoryName(String categoryName) {
-        this.categoryName = categoryName;
-    }
-
-    public Double getAmount() {
-        return amount;
-    }
-
-    public void setAmount(Double amount) {
-        this.amount = amount;
-    }
-
-    public Double getPercentage() {
-        return percentage;
-    }
-
-    public void setPercentage(Double percentage) {
-        this.percentage = percentage;
-    }
 }

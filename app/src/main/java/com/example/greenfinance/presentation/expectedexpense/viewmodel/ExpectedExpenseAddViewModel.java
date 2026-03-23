@@ -35,7 +35,7 @@ public class ExpectedExpenseAddViewModel extends AndroidViewModel {
 
     public ExpectedExpenseAddViewModel(@NonNull Application application) {
         super(application);
-        repository = ExpectedExpenseRepositoryImpl.getInstance();
+        repository = ExpectedExpenseRepositoryImpl.getInstance(application);
         categoryRepository = CategoryRepositoryImpl.getInstance(application);
         loadCategories();
     }
@@ -163,8 +163,12 @@ public class ExpectedExpenseAddViewModel extends AndroidViewModel {
         public Factory(Application application) { this.application = application; }
         @NonNull
         @Override
+        @SuppressWarnings("unchecked")
         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
-            return (T) new ExpectedExpenseAddViewModel(application);
+            if (modelClass.isAssignableFrom(ExpectedExpenseAddViewModel.class)) {
+                return (T) new ExpectedExpenseAddViewModel(application);
+            }
+            throw new IllegalArgumentException("Unknown ViewModel class");
         }
     }
 }

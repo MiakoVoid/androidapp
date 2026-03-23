@@ -6,6 +6,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
@@ -17,7 +19,17 @@ import com.example.greenfinance.presentation.bill.service.ScreenshotObserverServ
  */
 public class ScreenCapturePermissionActivity extends AppCompatActivity {
     
-    private static final int REQUEST_CODE_SCREEN_CAPTURE = 1001;
+    private final ActivityResultLauncher<Intent> screenCaptureLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+                    handleScreenCapturePermissionResult(result.getResultCode(), result.getData());
+                } else {
+                    Toast.makeText(this, "未授予截图权限", Toast.LENGTH_SHORT).show();
+                }
+                finish();
+            }
+    );
     
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -37,7 +49,7 @@ public class ScreenCapturePermissionActivity extends AppCompatActivity {
             
             if (mediaProjectionManager != null) {
                 Intent permissionIntent = mediaProjectionManager.createScreenCaptureIntent();
-                startActivityForResult(permissionIntent, REQUEST_CODE_SCREEN_CAPTURE);
+                screenCaptureLauncher.launch(permissionIntent);
             } else {
                 Toast.makeText(this, "不支持屏幕截图", Toast.LENGTH_SHORT).show();
                 finish();
@@ -47,39 +59,27 @@ public class ScreenCapturePermissionActivity extends AppCompatActivity {
             finish();
         }
     }
-    
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
+
+    private void handleScreenCapturePermissionResult(int resultCode, Intent data) {
+        // 启动悬浮窗服务并传递权限信息
+        Intent serviceIntent = new Intent(this, FloatingCaptureService.class);
+        serviceIntent.putExtra(FloatingCaptureService.EXTRA_RESULT_CODE, resultCode);
+        serviceIntent.putExtra(FloatingCaptureService.EXTRA_RESULT_DATA, data);
         
-        if (requestCode == REQUEST_CODE_SCREEN_CAPTURE) {
-            if (resultCode == RESULT_OK && data != null) {
-                // 启动悬浮窗服务并传递权限信息
-                Intent serviceIntent = new Intent(this, FloatingCaptureService.class);
-                serviceIntent.putExtra(FloatingCaptureService.EXTRA_RESULT_CODE, resultCode);
-                serviceIntent.putExtra(FloatingCaptureService.EXTRA_RESULT_DATA, data);
-                
-                try {
-                    startService(serviceIntent);
-                    
-                    // 启动截图监听服务
-                    Intent observerIntent = new Intent(this, ScreenshotObserverService.class);
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        startForegroundService(observerIntent);
-                    } else {
-                        startService(observerIntent);
-                    }
-                    
-                    Toast.makeText(this, "悬浮截图与监听已启动", Toast.LENGTH_SHORT).show();
-                } catch (Exception e) {
-                    Toast.makeText(this, "启动服务失败", Toast.LENGTH_SHORT).show();
-                }
+        try {
+            startService(serviceIntent);
+            
+            // 启动截图监听服务
+            Intent observerIntent = new Intent(this, ScreenshotObserverService.class);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(observerIntent);
             } else {
-                Toast.makeText(this, "未授予截图权限", Toast.LENGTH_SHORT).show();
+                startService(observerIntent);
             }
             
-            // 关闭当前 Activity
-            finish();
+            Toast.makeText(this, "悬浮截图与监听已启动", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "启动服务失败", Toast.LENGTH_SHORT).show();
         }
     }
 }

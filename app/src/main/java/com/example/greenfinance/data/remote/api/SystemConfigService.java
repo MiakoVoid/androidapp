@@ -13,6 +13,12 @@ import retrofit2.http.PUT;
 import retrofit2.http.Query;
 
 public interface SystemConfigService {
+    @GET("system-configs")
+    Call<BaseResponse<List<SystemConfig>>> list(
+            @Query("page") Integer page,
+            @Query("size") Integer size
+    );
+
     @GET("system-configs/value")
     Call<BaseResponse<Object>> getConfigValue(@Query("configKey") String configKey);
 

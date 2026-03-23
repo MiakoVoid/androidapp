@@ -131,6 +131,9 @@ public class CategoryKeywordAdapter extends RecyclerView.Adapter<CategoryKeyword
             String prefix = (type == null || type.isEmpty()) ? "相关分类" : ("相关分类（" + type + "）");
             binding.tvCategoryRelated.setText(prefix + "：" + (related == null || related.isEmpty() ? "-" : related));
 
+            Integer weight = item != null ? item.getWeight() : null;
+            binding.tvWeight.setText("匹配权重：" + (weight != null ? weight : "50"));
+
             binding.cbSelect.setVisibility(selectionMode ? View.VISIBLE : View.GONE);
             binding.cbSelect.setChecked(item != null && item.getId() != null && selectedIds.contains(item.getId()));
 

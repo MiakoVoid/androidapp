@@ -2,12 +2,15 @@ package com.example.greenfinance.presentation.bill.view;
 
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.ImageDecoder;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.MediaStore;
+import android.provider.Settings;
+import android.view.View;
 import android.widget.Button;
 import android.widget.ImageView;
-import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -15,12 +18,11 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.greenfinance.R;
+import com.example.greenfinance.common.util.ImagePreprocessor;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
-import com.example.greenfinance.common.util.ImagePreprocessor;
 import com.google.android.gms.tasks.Task;
-import com.google.gson.Gson;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -37,7 +39,7 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
     private Button btnUploadScreenshot;
     private Button btnTakePhoto;
     private Button btnProcess;
-    private TextView tvSelectedDate;
+    private View cardFloatingCapture; // 新增悬浮窗记账卡片
     
     private Bitmap selectedBitmap;
     private TextRecognizer textRecognizer;
@@ -48,7 +50,15 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
             uri -> {
                 if (uri != null) {
                     try {
-                        selectedBitmap = MediaStore.Images.Media.getBitmap(this.getContentResolver(), uri);
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            ImageDecoder.Source source = ImageDecoder.createSource(this.getContentResolver(), uri);
+                            selectedBitmap = ImageDecoder.decodeBitmap(source);
+                            // Ensure mutable for potential pre-processing
+                            selectedBitmap = selectedBitmap.copy(Bitmap.Config.ARGB_8888, true);
+                        } else {
+                            // Fallback for older versions
+                            selectedBitmap = getBitmapLegacy(uri);
+                        }
                         ivScreenshotPreview.setImageBitmap(selectedBitmap);
                         btnProcess.setEnabled(true);
                     } catch (IOException e) {
@@ -58,6 +68,11 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
             }
     );
 
+    @SuppressWarnings("deprecation")
+    private Bitmap getBitmapLegacy(Uri uri) throws IOException {
+        return MediaStore.Images.Media.getBitmap(this.getContentResolver(), uri);
+    }
+
     private final ActivityResultLauncher<Void> takePictureLauncher = registerForActivityResult(
             new ActivityResultContracts.TakePicturePreview(),
             bitmap -> {
@@ -65,6 +80,19 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
                     selectedBitmap = bitmap;
                     ivScreenshotPreview.setImageBitmap(selectedBitmap);
                     btnProcess.setEnabled(true);
+                }
+            }
+    );
+    
+    // 新增：悬浮窗记账服务启动请求
+    private static final int REQUEST_CODE_START_CAPTURE = 1001;
+    private final ActivityResultLauncher<Intent> startCaptureLauncher = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(),
+            result -> {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
+                    startFloatingCaptureProcess();
+                } else {
+                    Toast.makeText(this, "需要悬浮窗权限才能使用此功能", Toast.LENGTH_SHORT).show();
                 }
             }
     );
@@ -78,7 +106,15 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
         aiRepository = AiRepositoryImpl.getInstance();
         
         initViews();
+        setupToolbar();
         setupListeners();
+    }
+
+    private void setupToolbar() {
+        com.google.android.material.appbar.MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        if (toolbar != null) {
+            toolbar.setNavigationOnClickListener(v -> finish());
+        }
     }
     
     private void initViews() {
@@ -86,7 +122,7 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
         btnUploadScreenshot = findViewById(R.id.btn_upload_screenshot);
         btnTakePhoto = findViewById(R.id.btn_take_photo);
         btnProcess = findViewById(R.id.btn_process);
-        tvSelectedDate = findViewById(R.id.tv_selected_date);
+        cardFloatingCapture = findViewById(R.id.card_floating_capture); // 初始化悬浮窗记账卡片
         
         btnProcess.setEnabled(false); // 初始状态禁用，直到选择图片
     }
@@ -107,14 +143,21 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
                 Toast.makeText(this, "请先选择或拍摄图片", Toast.LENGTH_SHORT).show();
             }
         });
+        
+        // 新增：悬浮窗记账按钮点击事件
+        cardFloatingCapture.setOnClickListener(v -> {
+            checkAndStartFloatingCapture();
+        });
     }
     
     private void processImage(Bitmap bitmap) {
         btnProcess.setEnabled(false);
         btnProcess.setText("正在识别...");
         
-        // 预处理图片，提高 OCR 识别率
+        // 1. 预处理图片：提高文字对比度，适配 ML Kit 最佳尺寸
         Bitmap preprocessed = ImagePreprocessor.preprocessForOcr(bitmap);
+        
+        // 2. 识别文字
         InputImage image = InputImage.fromBitmap(preprocessed, 0);
         Task<Text> task = textRecognizer.process(image);
         
@@ -127,11 +170,12 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
             }
             
             btnProcess.setText("正在解析...");
+            // 3. 将 OCR 识别出的原始行发送给后端 AI 进行语义解析
             aiRepository.parseOcrLines(lines).observe(this, response -> {
                 resetProcessButton();
                 if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
-                    Bill bill = response.getData().get(0);
-                    openConfirmActivity(bill);
+                    List<Bill> bills = response.getData();
+                    openConfirmActivity(bills);
                 } else {
                     String errorMsg = response != null && response.getMessage() != null ? 
                             response.getMessage() : "解析失败，请重试";
@@ -147,14 +191,37 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
     
     private void resetProcessButton() {
         btnProcess.setEnabled(true);
-        btnProcess.setText("处理截图");
+        btnProcess.setText("开始智能识别");
     }
     
-    private void openConfirmActivity(Bill bill) {
+    private void openConfirmActivity(List<Bill> bills) {
+        if (bills == null || bills.isEmpty()) return;
         Intent intent = new Intent(this, OcrResultConfirmActivity.class);
-        intent.putExtra(OcrResultConfirmActivity.EXTRA_BILL_JSON, ApiClient.getGson().toJson(bill));
+        intent.putExtra(OcrResultConfirmActivity.EXTRA_BILL_JSON, ApiClient.getGson().toJson(bills));
         startActivity(intent);
         finish();
+    }
+    
+    // 新增：启动悬浮窗记账服务相关
+    private void startFloatingCaptureProcess() {
+        Intent intent = new Intent(this, ScreenCapturePermissionActivity.class);
+        startActivity(intent);
+        Toast.makeText(this, "正在开启悬浮窗记账...", Toast.LENGTH_SHORT).show();
+        finish(); // 启动后关闭当前页面
+    }
+    
+    // 新增：检查并启动悬浮窗记账
+    private void checkAndStartFloatingCapture() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            if (Settings.canDrawOverlays(this)) {
+                startFloatingCaptureProcess();
+            } else {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()));
+                startCaptureLauncher.launch(intent);
+            }
+        } else {
+            startFloatingCaptureProcess();
+        }
     }
     
     private List<String> extractLines(Text visionText) {

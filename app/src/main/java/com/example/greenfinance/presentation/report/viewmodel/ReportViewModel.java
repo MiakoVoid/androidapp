@@ -11,7 +11,6 @@ import com.example.greenfinance.data.model.CategoryExpense;
 import com.example.greenfinance.data.model.DailyExpense;
 import com.example.greenfinance.data.model.ExpectedExpense;
 import com.example.greenfinance.data.model.FinancialAdvice;
-import com.example.greenfinance.data.repository.repositoryImpl.BudgetRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.ReportRepositoryImpl;
 import com.example.greenfinance.presentation.common.BaseViewModel;
 
@@ -33,14 +32,12 @@ public class ReportViewModel extends BaseViewModel {
     }
 
     private static final String TAG = "ReportViewModel";
-    private final ReportRepositoryImpl reportRepository = ReportRepositoryImpl.getInstance();
-    private final BudgetRepositoryImpl budgetRepository = BudgetRepositoryImpl.getInstance();
+    private final ReportRepositoryImpl reportRepository;
     
     private final MutableLiveData<List<CategoryExpense>> categoryExpenses = new MutableLiveData<>();
     private final MutableLiveData<List<DailyExpense>> trendData = new MutableLiveData<>();
     private final MutableLiveData<FinancialAdvice> financialAdvice = new MutableLiveData<>();
     private final MutableLiveData<List<ExpectedExpense>> expectedExpenses = new MutableLiveData<>();
-    private final MutableLiveData<com.example.greenfinance.data.model.Budget> currentBudget = new MutableLiveData<>();
     
     private final MutableLiveData<Dimension> currentDimension = new MutableLiveData<>(Dimension.DAILY);
     private final MutableLiveData<String> selectedDate = new MutableLiveData<>();
@@ -49,12 +46,13 @@ public class ReportViewModel extends BaseViewModel {
     
     private final MutableLiveData<Double> totalIncome = new MutableLiveData<>(0.0);
     private final MutableLiveData<Double> totalExpense = new MutableLiveData<>(0.0);
-    private final MutableLiveData<String> momValue = new MutableLiveData<>("0.00%");
+    private final MutableLiveData<Boolean> _adviceLoading = new MutableLiveData<>(false);
 
     private final SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
 
     public ReportViewModel(@NonNull Application application) {
         super(application);
+        reportRepository = ReportRepositoryImpl.getInstance(application);
         Calendar cal = Calendar.getInstance();
         selectedDate.setValue(sdf.format(cal.getTime()));
         selectedYear.setValue(cal.get(Calendar.YEAR));
@@ -66,14 +64,13 @@ public class ReportViewModel extends BaseViewModel {
     public LiveData<List<DailyExpense>> getTrendData() { return trendData; }
     public LiveData<FinancialAdvice> getFinancialAdvice() { return financialAdvice; }
     public LiveData<List<ExpectedExpense>> getExpectedExpenses() { return expectedExpenses; }
-    public LiveData<com.example.greenfinance.data.model.Budget> getCurrentBudget() { return currentBudget; }
     public LiveData<Dimension> getCurrentDimension() { return currentDimension; }
     public LiveData<String> getSelectedDate() { return selectedDate; }
     public LiveData<Integer> getSelectedYear() { return selectedYear; }
     public LiveData<Integer> getSelectedMonth() { return selectedMonth; }
     public LiveData<Double> getTotalIncome() { return totalIncome; }
     public LiveData<Double> getTotalExpense() { return totalExpense; }
-    public LiveData<String> getMomValue() { return momValue; }
+    public LiveData<Boolean> getAdviceLoading() { return _adviceLoading; }
 
     public void setDimension(Dimension dimension) {
         if (currentDimension.getValue() != dimension) {
@@ -131,30 +128,11 @@ public class ReportViewModel extends BaseViewModel {
             startDate = sdf.format(cal.getTime());
             cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
             endDate = sdf.format(cal.getTime());
-            
-            calculateMoM(year, month);
         }
 
         _loading.setValue(true);
         _error.setValue(null);
-        AtomicInteger pending = new AtomicInteger(5);
-
-        // 获取预算数据 (仅在月统计模式下)
-        if (dimension == Dimension.MONTHLY) {
-            int year = selectedYear.getValue() != null ? selectedYear.getValue() : Calendar.getInstance().get(Calendar.YEAR);
-            int month = selectedMonth.getValue() != null ? selectedMonth.getValue() : Calendar.getInstance().get(Calendar.MONTH) + 1;
-            observeOnce(budgetRepository.getBudget(year, month), response -> {
-                if (response != null && response.isSuccess()) {
-                    currentBudget.setValue(response.getData());
-                } else {
-                    currentBudget.setValue(null);
-                }
-                if (pending.decrementAndGet() == 0) _loading.setValue(false);
-            });
-        } else {
-            currentBudget.setValue(null);
-            pending.decrementAndGet();
-        }
+        AtomicInteger pending = new AtomicInteger(3);
 
         observeOnce(reportRepository.getCategoryExpenses(startDate, endDate), response -> {
             if (response != null && response.isSuccess()) {
@@ -197,11 +175,15 @@ public class ReportViewModel extends BaseViewModel {
             if (pending.decrementAndGet() == 0) _loading.setValue(false);
         });
 
-        observeOnce(reportRepository.getFinancialAdvice(), response -> {
-            if (response != null && response.isSuccess()) {
-                financialAdvice.setValue(response.getData());
+        // 加载当前年月的本地缓存建议
+        int year = selectedYear.getValue() != null ? selectedYear.getValue() : Calendar.getInstance().get(Calendar.YEAR);
+        int month = selectedMonth.getValue() != null ? selectedMonth.getValue() : Calendar.getInstance().get(Calendar.MONTH) + 1;
+        observeOnce(reportRepository.getFinancialAdviceFromLocal(year, month), localAdvice -> {
+            if (localAdvice != null) {
+                financialAdvice.setValue(localAdvice);
+            } else {
+                financialAdvice.setValue(null);
             }
-            if (pending.decrementAndGet() == 0) _loading.setValue(false);
         });
 
         observeOnce(reportRepository.getExpectedExpenses(), response -> {
@@ -214,17 +196,69 @@ public class ReportViewModel extends BaseViewModel {
         });
     }
 
-    private void calculateMoM(int year, int month) {
-        // 计算环比：(本月支出 - 上月支出) / 上月支出
-        Calendar cal = Calendar.getInstance();
-        cal.set(year, month - 1, 1);
-        cal.add(Calendar.MONTH, -1);
-        int lastYear = cal.get(Calendar.YEAR);
-        int lastMonth = cal.get(Calendar.MONTH) + 1;
-        
-        // 此处仅为演示，实际应通过 Repository 获取上月总支出
-        // 由于当前接口不支持直接获取月度总支出，通常需要查询上月全量账单，此处暂时保留模拟逻辑
-        momValue.setValue("+5.23%"); 
+    public void fetchFinancialAdvice() {
+        Dimension dimension = currentDimension.getValue();
+        String startDate;
+        String endDate;
+
+        if (dimension == Dimension.DAILY) {
+            endDate = selectedDate.getValue();
+            Calendar cal = Calendar.getInstance();
+            try {
+                Date date = sdf.parse(endDate);
+                if (date != null) {
+                    cal.setTime(date);
+                    cal.add(Calendar.DAY_OF_YEAR, -6);
+                    startDate = sdf.format(cal.getTime());
+                } else {
+                    startDate = endDate;
+                }
+            } catch (Exception e) {
+                startDate = endDate;
+            }
+        } else {
+            int year = selectedYear.getValue() != null ? selectedYear.getValue() : Calendar.getInstance().get(Calendar.YEAR);
+            int month = selectedMonth.getValue() != null ? selectedMonth.getValue() : Calendar.getInstance().get(Calendar.MONTH) + 1;
+            Calendar cal = Calendar.getInstance();
+            cal.set(year, month - 1, 1);
+            startDate = sdf.format(cal.getTime());
+            cal.set(Calendar.DAY_OF_MONTH, cal.getActualMaximum(Calendar.DAY_OF_MONTH));
+            endDate = sdf.format(cal.getTime());
+        }
+
+        String finalStartDate = startDate;
+        String finalEndDate = endDate;
+
+        _adviceLoading.setValue(true);
+        observeOnce(reportRepository.getFinancialAdvice(), response -> {
+            if (response != null && response.isSuccess() && response.getData() != null) {
+                FinancialAdvice advice = response.getData();
+                advice.setYear(selectedYear.getValue());
+                advice.setMonth(selectedMonth.getValue());
+                financialAdvice.setValue(advice);
+                
+                if (advice.getCategoryExpenseList() != null) {
+                    categoryExpenses.setValue(advice.getCategoryExpenseList());
+                }
+                
+                if (advice.getDailyTrendList() != null) {
+                    processTrendData(advice.getDailyTrendList(), finalStartDate, finalEndDate);
+                }
+                
+                if (advice.getExpectedExpenseList() != null) {
+                    expectedExpenses.setValue(advice.getExpectedExpenseList());
+                }
+                
+                if (advice.getTotalExpense() != null) {
+                    try {
+                        totalExpense.setValue(Double.parseDouble(advice.getTotalExpense()));
+                    } catch (Exception ignored) {}
+                }
+
+                reportRepository.saveFinancialAdviceToLocal(advice);
+            }
+            _adviceLoading.setValue(false);
+        });
     }
 
     private void processTrendData(List<DailyExpense> rawData, String startDateStr, String endDateStr) {

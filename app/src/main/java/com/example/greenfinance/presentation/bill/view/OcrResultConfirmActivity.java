@@ -6,6 +6,10 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.widget.EditText;
 import android.widget.TextView;
+import android.view.View;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import com.example.greenfinance.common.util.IconUtils;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -16,14 +20,20 @@ import com.example.greenfinance.common.event.DataRefreshBus;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
+import com.example.greenfinance.presentation.bill.view.CategoryPickerBottomSheet;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.gson.Gson;
 
+import com.google.gson.reflect.TypeToken;
+
+import java.lang.reflect.Type;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.List;
 import java.util.Locale;
 
 public class OcrResultConfirmActivity extends AppCompatActivity {
@@ -35,14 +45,19 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     private final SimpleDateFormat dateTimeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault());
 
     private BillRepositoryImpl billRepository;
-    private Bill bill;
+    private List<Bill> bills = new ArrayList<>();
+    private int currentIndex = 0;
 
+    private TextView tvTitle;
     private TextView tvTime;
-    private TextInputEditText etAmount;
-    private TextInputEditText etMerchant;
-    private TextInputEditText etPaymentMethod;
-    private TextInputEditText etOrderNumber;
-    private TextInputEditText etRemark;
+    private TextView tvCategoryName;
+    private LinearLayout layoutCategoryPicker;
+    private LinearLayout layoutTimePicker;
+    private EditText etAmount;
+    private EditText etMerchant;
+    private EditText etPaymentMethod;
+    private EditText etOrderNumber;
+    private EditText etRemark;
     private MaterialButton btnConfirm;
     private MaterialButton btnCancel;
 
@@ -51,7 +66,7 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_ocr_result_confirm);
 
-        billRepository = BillRepositoryImpl.getInstance();
+        billRepository = BillRepositoryImpl.getInstance(this);
 
         bindViews();
         loadBillFromIntent();
@@ -59,8 +74,46 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
         renderBill();
     }
 
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onStart() {
+        super.onStart();
+        if (getWindow() != null) {
+            android.view.WindowManager.LayoutParams params = getWindow().getAttributes();
+            
+            int width;
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                android.view.WindowMetrics windowMetrics = getWindowManager().getCurrentWindowMetrics();
+                android.graphics.Rect bounds = windowMetrics.getBounds();
+                width = bounds.width();
+            } else {
+                android.util.DisplayMetrics displayMetrics = new android.util.DisplayMetrics();
+                getWindowManager().getDefaultDisplay().getMetrics(displayMetrics);
+                width = displayMetrics.widthPixels;
+            }
+            
+            // 适当扩大宽度，适应不同屏幕
+            int maxWidth = width - dpToPx(16);
+            if (maxWidth > dpToPx(600)) {
+                maxWidth = dpToPx(600);
+            }
+            params.width = maxWidth;
+            params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+            params.gravity = android.view.Gravity.CENTER;
+            getWindow().setAttributes(params);
+        }
+    }
+    
+    private int dpToPx(int dp) {
+        return (int) (dp * getResources().getDisplayMetrics().density);
+    }
+
     private void bindViews() {
+        tvTitle = findViewById(R.id.tv_title);
         tvTime = findViewById(R.id.tv_time);
+        tvCategoryName = findViewById(R.id.tv_category_name);
+        layoutCategoryPicker = findViewById(R.id.layout_category_picker);
+        layoutTimePicker = findViewById(R.id.layout_time_picker);
         etAmount = findViewById(R.id.et_amount);
         etMerchant = findViewById(R.id.et_merchant);
         etPaymentMethod = findViewById(R.id.et_payment_method);
@@ -78,32 +131,69 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     private void loadBillFromIntent() {
         String json = getIntent() != null ? getIntent().getStringExtra(EXTRA_BILL_JSON) : null;
         if (TextUtils.isEmpty(json)) {
-            bill = new Bill();
-            bill.setType(1);
-            bill.setBillTime(calendar.getTime());
+            addEmptyBill();
             return;
         }
+        
+        // 记录接收到的原始 JSON，方便调试
+        android.util.Log.d("OcrResultConfirm", "Received JSON: " + json);
+
         try {
-            bill = gson.fromJson(json, Bill.class);
+            // 尝试直接解析为 List<Bill>
+            Type listType = new TypeToken<ArrayList<Bill>>(){}.getType();
+            bills = gson.fromJson(json, listType);
+            
+            // 如果解析结果不是 List 或为空，尝试解析为单个对象
+            if (bills == null || bills.isEmpty()) {
+                // 如果是单个对象
+                Bill singleBill = gson.fromJson(json, Bill.class);
+                if (singleBill != null && (singleBill.getAmount() != null || !TextUtils.isEmpty(singleBill.getMerchant()))) {
+                    bills = new ArrayList<>();
+                    bills.add(singleBill);
+                }
+            }
         } catch (Exception e) {
-            bill = new Bill();
+            android.util.Log.e("OcrResultConfirm", "Error parsing intent JSON: " + e.getMessage());
+            bills = new ArrayList<>();
         }
-        if (bill.getBillTime() != null) {
-            calendar.setTime(bill.getBillTime());
+
+        if (bills == null || bills.isEmpty()) {
+            addEmptyBill();
+        }
+        
+        setupCurrentBill();
+    }
+
+    private void addEmptyBill() {
+        Bill bill = new Bill();
+        bill.setType(1);
+        bill.setBillTime(calendar.getTime());
+        bills = new ArrayList<>();
+        bills.add(bill);
+    }
+
+    private void setupCurrentBill() {
+        if (currentIndex < 0 || currentIndex >= bills.size()) return;
+        Bill currentBill = bills.get(currentIndex);
+        if (currentBill.getBillTime() != null) {
+            calendar.setTime(currentBill.getBillTime());
         } else {
-            bill.setBillTime(calendar.getTime());
+            currentBill.setBillTime(calendar.getTime());
         }
-        if (bill.getType() != 1 && bill.getType() != 2) {
-            bill.setType(1);
+        if (currentBill.getType() != 1 && currentBill.getType() != 2) {
+            currentBill.setType(1);
         }
-        if (bill.getAmount() == null && bill.getOriginalAmount() != null) {
-            bill.setAmount(bill.getOriginalAmount());
+        if (currentBill.getAmount() == null && currentBill.getOriginalAmount() != null) {
+            currentBill.setAmount(currentBill.getOriginalAmount());
         }
     }
 
     private void setupListeners() {
-        if (tvTime != null) {
-            tvTime.setOnClickListener(v -> showDateTimePicker());
+        if (layoutTimePicker != null) {
+            layoutTimePicker.setOnClickListener(v -> showDateTimePicker());
+        }
+        if (layoutCategoryPicker != null) {
+            layoutCategoryPicker.setOnClickListener(v -> showCategoryPicker());
         }
         if (btnCancel != null) {
             btnCancel.setOnClickListener(v -> finish());
@@ -114,24 +204,41 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     }
 
     private void renderBill() {
+        if (bills.isEmpty()) return;
+        Bill currentBill = bills.get(currentIndex);
+        
+        if (tvTitle != null) {
+            tvTitle.setText(String.format(Locale.getDefault(), "确认账单 (%d/%d)", currentIndex + 1, bills.size()));
+        }
+        
         if (tvTime != null) {
             tvTime.setText(dateTimeFormat.format(calendar.getTime()));
         }
+
+        if (tvCategoryName != null) {
+            String name = currentBill.getFullCategoryName();
+            tvCategoryName.setText(!TextUtils.isEmpty(name) ? name : "未分类");
+        }
+
         if (etAmount != null) {
-            BigDecimal amount = bill.getAmount();
+            BigDecimal amount = currentBill.getAmount();
             etAmount.setText(amount != null ? amount.toPlainString() : "");
         }
         if (etMerchant != null) {
-            etMerchant.setText(bill.getMerchant() != null ? bill.getMerchant() : "");
+            etMerchant.setText(currentBill.getMerchant() != null ? currentBill.getMerchant() : "");
         }
         if (etPaymentMethod != null) {
-            etPaymentMethod.setText(bill.getPaymentMethod() != null ? bill.getPaymentMethod() : "");
+            etPaymentMethod.setText(currentBill.getPaymentMethod() != null ? currentBill.getPaymentMethod() : "");
         }
         if (etOrderNumber != null) {
-            etOrderNumber.setText(bill.getOrderNumber() != null ? bill.getOrderNumber() : "");
+            etOrderNumber.setText(currentBill.getOrderNumber() != null ? currentBill.getOrderNumber() : "");
         }
         if (etRemark != null) {
-            etRemark.setText(bill.getRemark() != null ? bill.getRemark() : "");
+            etRemark.setText(currentBill.getRemark() != null ? currentBill.getRemark() : "");
+        }
+        
+        if (btnConfirm != null) {
+            btnConfirm.setText(currentIndex == bills.size() - 1 ? "确认保存" : "下一步");
         }
     }
 
@@ -144,7 +251,9 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
                 calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
                 calendar.set(Calendar.MINUTE, minute);
                 calendar.set(Calendar.SECOND, 0);
-                bill.setBillTime(calendar.getTime());
+                if (!bills.isEmpty()) {
+                    bills.get(currentIndex).setBillTime(calendar.getTime());
+                }
                 if (tvTime != null) {
                     tvTime.setText(dateTimeFormat.format(calendar.getTime()));
                 }
@@ -154,51 +263,95 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
         dp.show();
     }
 
+    private void showCategoryPicker() {
+        if (bills.isEmpty()) return;
+        Bill currentBill = bills.get(currentIndex);
+        CategoryPickerBottomSheet sheet = CategoryPickerBottomSheet.newInstance(
+                currentBill.getType(),
+                currentBill.getCategoryId() != null ? currentBill.getCategoryId() : null,
+                currentBill.getSubCategoryId()
+        );
+        sheet.setOnCategorySelectedListener((mainCategory, subCategory) -> {
+            currentBill.setCategoryId(mainCategory.getId());
+            currentBill.setCategoryName(mainCategory.getName());
+            currentBill.setCategoryIcon(mainCategory.getCategoryIcon());
+            if (subCategory != null) {
+                currentBill.setSubCategoryId(subCategory.getId());
+                currentBill.setSubCategoryName(subCategory.getName());
+            } else {
+                currentBill.setSubCategoryId(null);
+                currentBill.setSubCategoryName(null);
+            }
+            renderBill();
+        });
+        sheet.show(getSupportFragmentManager(), "category_picker");
+    }
+
     private void submit() {
-        if (btnConfirm != null) {
-            btnConfirm.setEnabled(false);
-        }
+        if (bills.isEmpty()) return;
+        
+        // 更新当前账单数据
+        Bill currentBill = bills.get(currentIndex);
         BigDecimal amount = parseAmount(etAmount);
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
-            if (btnConfirm != null) {
-                btnConfirm.setEnabled(true);
-            }
             Toast.makeText(this, "请输入正确金额", Toast.LENGTH_SHORT).show();
             return;
         }
-        bill.setAmount(amount);
-        if (bill.getOriginalAmount() == null) {
-            bill.setOriginalAmount(amount);
+        currentBill.setAmount(amount);
+        if (currentBill.getOriginalAmount() == null) {
+            currentBill.setOriginalAmount(amount);
         }
-        if (bill.getRefundAmount() == null) {
-            bill.setRefundAmount(BigDecimal.ZERO);
+        if (currentBill.getRefundAmount() == null) {
+            currentBill.setRefundAmount(BigDecimal.ZERO);
         }
         if (etMerchant != null) {
-            bill.setMerchant(String.valueOf(etMerchant.getText()).trim());
+            currentBill.setMerchant(String.valueOf(etMerchant.getText()).trim());
         }
         if (etPaymentMethod != null) {
-            bill.setPaymentMethod(String.valueOf(etPaymentMethod.getText()).trim());
+            currentBill.setPaymentMethod(String.valueOf(etPaymentMethod.getText()).trim());
         }
         if (etOrderNumber != null) {
-            bill.setOrderNumber(String.valueOf(etOrderNumber.getText()).trim());
+            currentBill.setOrderNumber(String.valueOf(etOrderNumber.getText()).trim());
         }
         if (etRemark != null) {
-            bill.setRemark(String.valueOf(etRemark.getText()).trim());
+            currentBill.setRemark(String.valueOf(etRemark.getText()).trim());
         }
-        bill.setBillTime(calendar.getTime());
+        currentBill.setBillTime(calendar.getTime());
 
-        billRepository.saveBill(bill).observe(this, response -> {
-            if (btnConfirm != null) {
-                btnConfirm.setEnabled(true);
-            }
-            if (response != null && response.isSuccess()) {
-                DataRefreshBus.notifyChanged();
-                Toast.makeText(this, "保存成功", Toast.LENGTH_SHORT).show();
-                finish();
-            } else {
-                Toast.makeText(this, "保存失败，请重试", Toast.LENGTH_SHORT).show();
-            }
-        });
+        // 如果不是最后一个，进入下一个
+        if (currentIndex < bills.size() - 1) {
+            currentIndex++;
+            setupCurrentBill();
+            renderBill();
+            return;
+        }
+
+        // 最后一个，执行批量保存
+        if (btnConfirm != null) {
+            btnConfirm.setEnabled(false);
+        }
+        
+        saveAllBills();
+    }
+
+    private void saveAllBills() {
+        int[] successCount = {0};
+        int total = bills.size();
+        
+        for (Bill b : bills) {
+            billRepository.saveBill(b).observe(this, response -> {
+                if (response != null && response.isSuccess()) {
+                    successCount[0]++;
+                }
+                
+                // 检查是否全部处理完毕
+                if (successCount[0] > 0 && (successCount[0] == total || b == bills.get(total - 1))) {
+                    DataRefreshBus.notifyChanged();
+                    Toast.makeText(this, "保存成功，共计 " + successCount[0] + " 笔账单", Toast.LENGTH_SHORT).show();
+                    finish();
+                }
+            });
+        }
     }
 
     private BigDecimal parseAmount(EditText et) {

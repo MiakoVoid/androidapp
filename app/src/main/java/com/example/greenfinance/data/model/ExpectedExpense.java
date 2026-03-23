@@ -1,9 +1,20 @@
 package com.example.greenfinance.data.model;
 
+import androidx.room.Entity;
+import androidx.room.Ignore;
+import androidx.room.PrimaryKey;
+
 import java.math.BigDecimal;
 import java.util.Date;
 
+import lombok.Data;
+import lombok.Getter;
+
+@Getter
+@Entity(tableName = "expected_expenses")
+@Data
 public class ExpectedExpense {
+    @PrimaryKey
     private long id;
     private long userId;
     private BigDecimal amount;
@@ -16,6 +27,7 @@ public class ExpectedExpense {
     private Date createTime;
     private Date updateTime;
 
+    @Getter
     public enum PaymentStatus {
         PAID("paid"),
         UNPAID("unpaid");
@@ -26,21 +38,10 @@ public class ExpectedExpense {
             this.value = value;
         }
 
-        public String getValue() {
-            return value;
-        }
-
-        public static PaymentStatus fromValue(String value) {
-            for (PaymentStatus status : PaymentStatus.values()) {
-                if (status.value.equals(value)) {
-                    return status;
-                }
-            }
-            return UNPAID;
-        }
     }
 
     private String paymentStatus = PaymentStatus.UNPAID.getValue();
+    // Getter 和 Setter 方法
     private String categoryName;
     private String categoryIcon;
 
@@ -48,6 +49,7 @@ public class ExpectedExpense {
     public ExpectedExpense() {
     }
 
+    @Ignore
     public ExpectedExpense(long id, BigDecimal amount, String merchant, String remark) {
         this.id = id;
         this.amount = amount;
@@ -55,48 +57,24 @@ public class ExpectedExpense {
         this.remark = remark;
     }
 
-    // Getter 和 Setter 方法
-    public String getCategoryName() {
-        return categoryName;
-    }
-
     public void setCategoryName(String categoryName) {
         this.categoryName = categoryName;
     }
 
-    public String getCategoryIcon() {
-        return categoryIcon;
-    }
-
     public void setCategoryIcon(String categoryIcon) {
         this.categoryIcon = categoryIcon;
-    }
-    public long getId() {
-        return id;
     }
 
     public void setId(long id) {
         this.id = id;
     }
 
-    public long getUserId() {
-        return userId;
-    }
-
     public void setUserId(long userId) {
         this.userId = userId;
     }
 
-    public BigDecimal getAmount() {
-        return amount;
-    }
-
     public void setAmount(BigDecimal amount) {
         this.amount = amount;
-    }
-
-    public long getCategoryId() {
-        return categoryId;
     }
 
     @Override
@@ -121,40 +99,20 @@ public class ExpectedExpense {
         this.categoryId = categoryId;
     }
 
-    public Long getSubCategoryId() {
-        return subCategoryId;
-    }
-
     public void setSubCategoryId(Long subCategoryId) {
         this.subCategoryId = subCategoryId;
-    }
-
-    public String getMerchant() {
-        return merchant;
     }
 
     public void setMerchant(String merchant) {
         this.merchant = merchant;
     }
 
-    public String getRemark() {
-        return remark;
-    }
-
     public void setRemark(String remark) {
         this.remark = remark;
     }
 
-    public Date getDueDate() {
-        return dueDate;
-    }
-
     public void setDueDate(Date dueDate) {
         this.dueDate = dueDate;
-    }
-
-    public int getStatus() {
-        return status;
     }
 
     public void setStatus(int status) {
@@ -166,10 +124,6 @@ public class ExpectedExpense {
         } else if (paymentStatus == null || paymentStatus.trim().isEmpty()) {
             this.paymentStatus = PaymentStatus.UNPAID.getValue();
         }
-    }
-
-    public String getPaymentStatus() {
-        return paymentStatus;
     }
 
     public void setPaymentStatus(String paymentStatus) {
@@ -185,20 +139,8 @@ public class ExpectedExpense {
         return status == 2 || PaymentStatus.PAID.getValue().equals(paymentStatus);
     }
 
-    public boolean isCanceled() {
-        return status == 3;
-    }
-
-    public Date getCreateTime() {
-        return createTime;
-    }
-
     public void setCreateTime(Date createTime) {
         this.createTime = createTime;
-    }
-
-    public Date getUpdateTime() {
-        return updateTime;
     }
 
     public void setUpdateTime(Date updateTime) {

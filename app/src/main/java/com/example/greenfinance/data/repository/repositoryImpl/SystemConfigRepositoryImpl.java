@@ -5,6 +5,7 @@ import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.data.model.SystemConfig;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.remote.api.SystemConfigService;
@@ -35,6 +36,19 @@ public class SystemConfigRepositoryImpl implements SystemConfigRepository {
 
     public LiveData<BaseResponse<String>> getConfigValue(String configKey) {
         MutableLiveData<BaseResponse<String>> liveData = new MutableLiveData<>();
+        
+        // 特殊处理 "check" 配置，优先返回本地缓存
+        if ("check".equals(configKey)) {
+            BaseResponse<String> cached = new BaseResponse<>();
+            cached.setSuccess(true);
+            cached.setData(SecurePreferences.getCheckBeforeBilling());
+            liveData.setValue(cached);
+            
+            // 后台静默同步，更新缓存
+            syncConfigWithCache(configKey);
+            return liveData;
+        }
+
         service.getConfigValue(configKey).enqueue(new Callback<BaseResponse<Object>>() {
             @Override
             public void onResponse(Call<BaseResponse<Object>> call, Response<BaseResponse<Object>> response) {
@@ -62,6 +76,28 @@ public class SystemConfigRepositoryImpl implements SystemConfigRepository {
         return liveData;
     }
 
+    private void syncConfigWithCache(String configKey) {
+        service.getConfigValue(configKey).enqueue(new Callback<BaseResponse<Object>>() {
+            @Override
+            public void onResponse(Call<BaseResponse<Object>> call, Response<BaseResponse<Object>> response) {
+                if (response.isSuccessful() && response.body() != null && response.body().isSuccess()) {
+                    Object data = response.body().getData();
+                    if (data != null) {
+                        String value = String.valueOf(data).trim();
+                        if ("check".equals(configKey)) {
+                            SecurePreferences.setCheckBeforeBilling(value);
+                        }
+                    }
+                }
+            }
+
+            @Override
+            public void onFailure(Call<BaseResponse<Object>> call, Throwable t) {
+                Log.w(TAG, "静默同步配置失败: " + configKey);
+            }
+        });
+    }
+
     public LiveData<BaseResponse<Object>> setConfigValue(String configKey, String configValue) {
         MutableLiveData<BaseResponse<Object>> liveData = new MutableLiveData<>();
 
@@ -72,13 +108,20 @@ public class SystemConfigRepositoryImpl implements SystemConfigRepository {
         service.updateSystemConfig(bo).enqueue(new Callback<BaseResponse<Object>>() {
             @Override
             public void onResponse(Call<BaseResponse<Object>> call, Response<BaseResponse<Object>> response) {
-                if (response.isSuccessful() && response.body() != null) {
+                if (response.isSuccessful() && response.body() != null && response.body().isSuccess()) {
+                    // 更新成功后，同步更新本地缓存
+                    if ("check".equals(configKey)) {
+                        SecurePreferences.setCheckBeforeBilling(configValue);
+                    }
                     liveData.setValue(response.body());
                 } else {
                     service.createSystemConfig(bo).enqueue(new Callback<BaseResponse<Object>>() {
                         @Override
                         public void onResponse(Call<BaseResponse<Object>> call2, Response<BaseResponse<Object>> response2) {
-                            if (response2.isSuccessful() && response2.body() != null) {
+                            if (response2.isSuccessful() && response2.body() != null && response2.body().isSuccess()) {
+                                if ("check".equals(configKey)) {
+                                    SecurePreferences.setCheckBeforeBilling(configValue);
+                                }
                                 liveData.setValue(response2.body());
                             } else {
                                 Log.e(TAG, "更新系统配置失败: " + response2.message());
@@ -145,5 +188,27 @@ public class SystemConfigRepositoryImpl implements SystemConfigRepository {
     @Override
     public LiveData<BaseResponse<Object>> setFirstDayOfMonth(int day) {
         return setConfigValue("first_day_of_month", String.valueOf(day));
+    }
+
+    public LiveData<BaseResponse<List<SystemConfig>>> listConfigs(int page, int size) {
+        MutableLiveData<BaseResponse<List<SystemConfig>>> liveData = new MutableLiveData<>();
+        service.list(page, size).enqueue(new Callback<BaseResponse<List<SystemConfig>>>() {
+            @Override
+            public void onResponse(Call<BaseResponse<List<SystemConfig>>> call, Response<BaseResponse<List<SystemConfig>>> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    liveData.setValue(response.body());
+                } else {
+                    Log.e(TAG, "获取配置列表失败: " + response.message());
+                    liveData.setValue(null);
+                }
+            }
+
+            @Override
+            public void onFailure(Call<BaseResponse<List<SystemConfig>>> call, Throwable t) {
+                Log.e(TAG, "获取配置列表网络错误: " + t.getMessage(), t);
+                liveData.setValue(null);
+            }
+        });
+        return liveData;
     }
 }

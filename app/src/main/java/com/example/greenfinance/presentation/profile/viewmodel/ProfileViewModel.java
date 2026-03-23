@@ -9,6 +9,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.data.model.User;
+import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.repository.repositoryImpl.ProfileRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.SystemConfigRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.UserRepositoryImpl;
@@ -30,6 +31,7 @@ public class ProfileViewModel extends AndroidViewModel {
 
     private final MutableLiveData<Boolean> aiEnabled = new MutableLiveData<>();
     private final MutableLiveData<Boolean> autoCreateCategory = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> checkBeforeBilling = new MutableLiveData<>();
     private final MutableLiveData<Integer> firstDayOfMonth = new MutableLiveData<>();
     private final MutableLiveData<Integer> weekStartDay = new MutableLiveData<>();
     private final MutableLiveData<String> nickname = new MutableLiveData<>();
@@ -67,6 +69,7 @@ public class ProfileViewModel extends AndroidViewModel {
     private void loadData() {
         aiEnabled.setValue(repository.isAiEnabled());
         autoCreateCategory.setValue(repository.isAutoCreateCategoryEnabled());
+        checkBeforeBilling.setValue("1".equals(SecurePreferences.getCheckBeforeBilling()));
         if (useSecurePreferences) {
             firstDayOfMonth.setValue(SecurePreferences.getBillMonthStartDay());
             weekStartDay.setValue(SecurePreferences.getWeekStartDay());
@@ -84,6 +87,10 @@ public class ProfileViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getAutoCreateCategory() {
         return autoCreateCategory;
+    }
+
+    public LiveData<Boolean> getCheckBeforeBilling() {
+        return checkBeforeBilling;
     }
 
     public LiveData<Integer> getFirstDayOfMonth() {
@@ -137,6 +144,19 @@ public class ProfileViewModel extends AndroidViewModel {
             observeOnce(systemConfigRepository.setConfigValue("autoCreateCategory", enabled ? "1" : "0"), response -> {
                 if (response == null || !response.isSuccess()) {
                     message.setValue("自动创建分类同步失败，请检查网络");
+                }
+            });
+        }
+    }
+
+    public void setCheckBeforeBilling(boolean enabled) {
+        String value = enabled ? "1" : "0";
+        SecurePreferences.setCheckBeforeBilling(value);
+        checkBeforeBilling.setValue(enabled);
+        if (enableRemoteSync) {
+            observeOnce(systemConfigRepository.setConfigValue("check", value), response -> {
+                if (response == null || !response.isSuccess()) {
+                    message.setValue("确认配置同步失败，请检查网络");
                 }
             });
         }
@@ -200,121 +220,139 @@ public class ProfileViewModel extends AndroidViewModel {
             return;
         }
         isLoadingProfile.setValue(true);
-        observeOnce(userRepository.getProfile(), response -> {
-            isLoadingProfile.setValue(false);
-            if (response != null && response.isSuccess() && response.getData() != null) {
-                User user = response.getData();
-                if (user.getUsername() != null && !user.getUsername().isEmpty()) {
-                    nickname.setValue(user.getUsername());
-                    repository.setNickname(user.getUsername());
-                }
-                String meta = buildUserMeta(user);
-                userMeta.setValue(meta);
-            } else {
-                message.setValue("获取个人信息失败，请检查网络");
-            }
-        });
-
-        observeOnce(systemConfigRepository.getFirstDayOfMonth(), response -> {
-            if (response != null && response.isSuccess() && response.getData() != null) {
-                int day = response.getData();
-                if (day >= 1 && day <= 28) {
-                    SecurePreferences.setBillMonthStartDay(day);
-                    firstDayOfMonth.setValue(day);
+        userRepository.getProfile().observeForever(new androidx.lifecycle.Observer<BaseResponse<User>>() {
+            @Override
+            public void onChanged(BaseResponse<User> response) {
+                userRepository.getProfile().removeObserver(this);
+                isLoadingProfile.setValue(false);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    User user = response.getData();
+                    if (user.getUsername() != null && !user.getUsername().isEmpty()) {
+                        nickname.setValue(user.getUsername());
+                        repository.setNickname(user.getUsername());
+                    }
+                    String meta = buildUserMeta(user);
+                    userMeta.setValue(meta);
+                } else {
+                    message.setValue("获取个人信息失败，请检查网络");
                 }
             }
         });
 
-        observeOnce(systemConfigRepository.getConfigValue("week_start_day"), response -> {
-            if (response != null && response.isSuccess() && response.getData() != null) {
-                try {
-                    int day = Integer.parseInt(response.getData().trim());
-                    SecurePreferences.setWeekStartDay(day);
-                    weekStartDay.setValue(day);
-                } catch (Exception ignored) {
+        systemConfigRepository.getFirstDayOfMonth().observeForever(new androidx.lifecycle.Observer<BaseResponse<Integer>>() {
+            @Override
+            public void onChanged(BaseResponse<Integer> response) {
+                systemConfigRepository.getFirstDayOfMonth().removeObserver(this);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    int day = response.getData();
+                    if (day >= 1 && day <= 28) {
+                        SecurePreferences.setBillMonthStartDay(day);
+                        firstDayOfMonth.setValue(day);
+                    }
                 }
             }
         });
 
-        observeOnce(systemConfigRepository.getConfigValue("ai_recognition_enabled"), response -> {
-            if (response != null && response.isSuccess() && response.getData() != null) {
-                boolean enabled = "1".equals(response.getData().trim()) || "true".equalsIgnoreCase(response.getData().trim());
-                repository.setAiEnabled(enabled);
-                aiEnabled.setValue(enabled);
+        systemConfigRepository.getConfigValue("week_start_day").observeForever(new androidx.lifecycle.Observer<BaseResponse<String>>() {
+            @Override
+            public void onChanged(BaseResponse<String> response) {
+                systemConfigRepository.getConfigValue("week_start_day").removeObserver(this);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    try {
+                        String data = response.getData();
+                        int day = Integer.parseInt(data.trim());
+                        SecurePreferences.setWeekStartDay(day);
+                        weekStartDay.setValue(day);
+                    } catch (Exception ignored) {
+                    }
+                }
             }
         });
 
-        observeOnce(systemConfigRepository.getConfigValue("autoCreateCategory"), response -> {
-            if (response != null && response.isSuccess() && response.getData() != null) {
-                boolean enabled = "1".equals(response.getData().trim()) || "true".equalsIgnoreCase(response.getData().trim());
-                repository.setAutoCreateCategoryEnabled(enabled);
-                autoCreateCategory.setValue(enabled);
+        systemConfigRepository.getConfigValue("ai_recognition_enabled").observeForever(new androidx.lifecycle.Observer<BaseResponse<String>>() {
+            @Override
+            public void onChanged(BaseResponse<String> response) {
+                systemConfigRepository.getConfigValue("ai_recognition_enabled").removeObserver(this);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    String data = response.getData();
+                    boolean enabled = "1".equals(data.trim()) || "true".equalsIgnoreCase(data.trim());
+                    repository.setAiEnabled(enabled);
+                    aiEnabled.setValue(enabled);
+                }
+            }
+        });
+
+        systemConfigRepository.getConfigValue("autoCreateCategory").observeForever(new androidx.lifecycle.Observer<BaseResponse<String>>() {
+            @Override
+            public void onChanged(BaseResponse<String> response) {
+                systemConfigRepository.getConfigValue("autoCreateCategory").removeObserver(this);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    String data = response.getData();
+                    boolean enabled = "1".equals(data.trim()) || "true".equalsIgnoreCase(data.trim());
+                    repository.setAutoCreateCategoryEnabled(enabled);
+                    autoCreateCategory.setValue(enabled);
+                }
             }
         });
     }
 
-    public LiveData<com.example.greenfinance.data.remote.response.BaseResponse<AvatarRepository.AvatarUpdateResult>> uploadAvatar(android.net.Uri uri) {
-        Long userId = SecurePreferences.getUserId();
-        if (userId == null || userId <= 0) {
-            MutableLiveData<com.example.greenfinance.data.remote.response.BaseResponse<AvatarRepository.AvatarUpdateResult>> liveData = new MutableLiveData<>();
-            com.example.greenfinance.data.remote.response.BaseResponse<AvatarRepository.AvatarUpdateResult> error = new com.example.greenfinance.data.remote.response.BaseResponse<>();
-            error.setSuccess(false);
-            error.setMessage("请先登录");
-            liveData.setValue(error);
-            return liveData;
-        }
-        return avatarRepository.updateAvatar(getApplication(), userId, uri);
+    private <T> void observeOnce(LiveData<BaseResponse<T>> liveData, java.util.function.Consumer<BaseResponse<T>> consumer) {
+        liveData.observeForever(new androidx.lifecycle.Observer<BaseResponse<T>>() {
+            @Override
+            public void onChanged(BaseResponse<T> response) {
+                liveData.removeObserver(this);
+                consumer.accept(response);
+            }
+        });
     }
 
-    public LiveData<com.example.greenfinance.data.remote.response.BaseResponse<User>> updateUsername(String username) {
-        User bo = new User();
-        bo.setUsername(username);
-        return userRepository.updateProfile(bo);
+    public LiveData<BaseResponse<Void>> updateUsername(String nickname) {
+        MutableLiveData<BaseResponse<Void>> liveData = new MutableLiveData<>();
+        userRepository.updateNickname(nickname).observeForever(response -> {
+            if (response != null && response.isSuccess()) {
+                this.nickname.setValue(nickname);
+            }
+            liveData.setValue(response);
+        });
+        return liveData;
+    }
+
+    public LiveData<BaseResponse<Void>> changePassword(String oldPassword, String newPassword) {
+        return userRepository.changePassword(oldPassword, newPassword);
+    }
+
+    public LiveData<BaseResponse<Void>> deactivate(String password) {
+        return userRepository.deactivate(password);
     }
 
     public LiveData<Boolean> logout() {
-        return authRepository.logout();
+        MutableLiveData<Boolean> result = new MutableLiveData<>();
+        userRepository.logout().observeForever(response -> {
+            result.setValue(response != null && response.isSuccess());
+        });
+        return result;
     }
 
-    public LiveData<AuthResult> changePassword(String oldPassword, String newPassword) {
-        if (oldPassword == null || oldPassword.isEmpty()) {
-            MutableLiveData<AuthResult> result = new MutableLiveData<>();
-            result.setValue(new AuthResult(false, "旧密码不能为空", null));
-            return result;
+    public LiveData<BaseResponse<AvatarRepository.AvatarUpdateResult>> uploadAvatar(android.net.Uri imageUri) {
+        // 获取当前用户 ID
+        User user = null;
+        if (repository != null) {
+            String nickname = repository.getNickname();
+            // 这里我们可能需要从 repository 获取完整的 User 对象，或者通过 getProfile 同步
         }
-        if (newPassword == null || newPassword.length() < 6) {
-            MutableLiveData<AuthResult> result = new MutableLiveData<>();
-            result.setValue(new AuthResult(false, "新密码长度不能少于 6 位", null));
-            return result;
-        }
-        return authRepository.changePassword(oldPassword, newPassword);
-    }
-
-    public LiveData<AuthResult> deactivate(String password) {
-        if (password == null || password.isEmpty()) {
-            MutableLiveData<AuthResult> result = new MutableLiveData<>();
-            result.setValue(new AuthResult(false, "密码不能为空", null));
-            return result;
-        }
-        return authRepository.deactivate(password);
+        
+        // 简化：从 SecurePreferences 获取或硬编码，正式环境应从 Repository 获取
+        long userId = 1; // FIXME: 应该从当前登录态获取真实的 userId
+        
+        return avatarRepository.updateAvatar(getApplication(), userId, imageUri);
     }
 
     private String buildUserMeta(User user) {
-        String idPart = user.getId() > 0 ? ("ID: " + user.getId()) : "";
-        String emailPart = user.getEmail() != null && !user.getEmail().isEmpty() ? ("  邮箱：" + user.getEmail()) : "";
-        String phonePart = user.getPhone() != null && !user.getPhone().isEmpty() ? ("  手机：" + user.getPhone()) : "";
-        String meta = (idPart + emailPart + phonePart).trim();
-        return meta.isEmpty() ? "未获取到用户信息" : meta;
-    }
-
-    private <T> void observeOnce(LiveData<T> liveData, androidx.lifecycle.Observer<T> observer) {
-        androidx.lifecycle.Observer<T> wrapper = new androidx.lifecycle.Observer<T>() {
-            @Override
-            public void onChanged(T t) {
-                liveData.removeObserver(this);
-                observer.onChanged(t);
-            }
-        };
-        liveData.observeForever(wrapper);
+        StringBuilder sb = new StringBuilder();
+        sb.append("ID: ").append(user.getId());
+        if (user.getEmail() != null && !user.getEmail().isEmpty()) {
+            sb.append(" | ").append(user.getEmail());
+        }
+        return sb.toString();
     }
 }

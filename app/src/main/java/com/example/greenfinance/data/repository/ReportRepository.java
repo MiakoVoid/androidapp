@@ -12,5 +12,7 @@ public interface ReportRepository {
     LiveData<BaseResponse<List<CategoryExpense>>> getCategoryExpenses(String startDate, String endDate);
     LiveData<BaseResponse<List<DailyExpense>>> getDailyExpenses(String startDate, String endDate);
     LiveData<BaseResponse<FinancialAdvice>> getFinancialAdvice();
+    LiveData<FinancialAdvice> getFinancialAdviceFromLocal(int year, int month);
+    void saveFinancialAdviceToLocal(FinancialAdvice advice);
     LiveData<BaseResponse<List<ExpectedExpense>>> getExpectedExpenses();
 }

@@ -47,7 +47,7 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        billRepository = BillRepositoryImpl.getInstance();
+        billRepository = BillRepositoryImpl.getInstance(requireContext());
     }
 
     @Nullable
@@ -280,8 +280,10 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
         });
         
         // 观察加载状态
-        viewModel.loading.observe(getViewLifecycleOwner(), loading -> {
-            binding.swipeRefresh.setRefreshing(loading != null ? loading : false);
+        viewModel.isRefreshing().observe(getViewLifecycleOwner(), refreshing -> {
+            if (binding != null && binding.swipeRefresh != null) {
+                binding.swipeRefresh.setRefreshing(refreshing != null && refreshing);
+            }
         });
     }
 

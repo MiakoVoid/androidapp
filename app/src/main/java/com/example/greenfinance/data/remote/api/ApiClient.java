@@ -9,22 +9,12 @@ import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
-import com.google.gson.JsonDeserializationContext;
-import com.google.gson.JsonDeserializer;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonNull;
-import com.google.gson.JsonParseException;
-import com.google.gson.JsonPrimitive;
-import com.google.gson.JsonSerializationContext;
-import com.google.gson.JsonSerializer;
-
 import com.google.gson.TypeAdapter;
 import com.google.gson.stream.JsonReader;
 import com.google.gson.stream.JsonToken;
 import com.google.gson.stream.JsonWriter;
 
 import java.io.IOException;
-import java.lang.reflect.Type;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -45,7 +35,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class ApiClient {
 //    private static final String BASE_URL = "http://localhost:8080/api/"; // 配合 adb reverse 使用
 //    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
-    private static final String BASE_URL = "http://10.160.86.165:8080/api/";
+    private static final String BASE_URL = "http://10.42.159.165:8080/api/";
     private static final String TAG = "ApiClient";
     private static Retrofit retrofit = null;
     private static Gson gsonInstance = null;
@@ -125,10 +115,13 @@ public class ApiClient {
                 }
             };
 
-            // 创建OkHttpClient
+            // 创建OkHttpClient，延长超时时间以适配 AI 识别接口
             OkHttpClient client = new OkHttpClient.Builder()
                     .addInterceptor(tokenInterceptor)
                     .addInterceptor(interceptor)
+                    .connectTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                    .readTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
+                    .writeTimeout(60, java.util.concurrent.TimeUnit.SECONDS)
                     .build();
 
             // 使用统一的 Gson 实例
@@ -215,7 +208,8 @@ public class ApiClient {
                 "yyyy-MM-dd'T'HH:mm:ssX",
                 "yyyy-MM-dd'T'HH:mm:ss.SSS",
                 "yyyy-MM-dd'T'HH:mm:ss",
-                "yyyy-MM-dd"
+                "yyyy-MM-dd",
+                "EEE MMM dd HH:mm:ss zzz yyyy" // 增加对后端返回的 CST 格式日期支持
         };
 
         @Override

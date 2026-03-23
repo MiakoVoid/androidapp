@@ -32,7 +32,7 @@ public class ExpectedExpenseHistoryViewModel extends AndroidViewModel {
 
     public ExpectedExpenseHistoryViewModel(@NonNull Application application) {
         super(application);
-        repository = ExpectedExpenseRepositoryImpl.getInstance();
+        this.repository = ExpectedExpenseRepositoryImpl.getInstance(application);
         
         java.util.Calendar cal = java.util.Calendar.getInstance();
         this.year = cal.get(java.util.Calendar.YEAR);
@@ -71,16 +71,16 @@ public class ExpectedExpenseHistoryViewModel extends AndroidViewModel {
         errorMessage.setValue(null);
         isEmpty.setValue(false);
 
-        // 调用带年月筛选的接口
+        // 调用带日期筛选的接口
         repository.getExpectedExpenseListByMonth(1, 100, year, month).observeForever(response -> {
             isLoading.setValue(false);
             if (response != null && response.isSuccess()) {
                 List<ExpectedExpense> list = response.getData();
                 if (list != null) {
-                    // 按日期降序排列
+                    // 按照创建时间倒序排列 (createdAt desc)
                     list.sort((e1, e2) -> {
-                        if (e1.getDueDate() == null || e2.getDueDate() == null) return 0;
-                        return e2.getDueDate().compareTo(e1.getDueDate());
+                        if (e1.getCreateTime() == null || e2.getCreateTime() == null) return 0;
+                        return e2.getCreateTime().compareTo(e1.getCreateTime());
                     });
                 } else {
                     list = new java.util.ArrayList<>();

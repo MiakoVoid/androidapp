@@ -22,16 +22,24 @@ public interface CategoryKeywordService {
      * 获取关键词列表（分页）
      * @param page 页码
      * @param size 每页数量
-     * @param query 搜索关键词
+     * @param keyword 关键词
      * @param userId 用户 ID
+     * @param matchValue 匹配值
+     * @param type 匹配类型：1=主分类关键词，2=子分类关键词，3=商户名关键词
+     * @param categoryId 主分类ID
+     * @param subCategoryId 子分类ID
      * @return 关键词列表响应
      */
     @GET("category-keywords")
     Call<BaseResponse<KeywordListResponse>> list(
             @Query("page") int page,
             @Query("size") int size,
-            @Query("query") String query,
-            @Query("userId") Long userId
+            @Query("keyword") String keyword,
+            @Query("userId") Long userId,
+            @Query("matchValue") String matchValue,
+            @Query("type") Integer type,
+            @Query("categoryId") Long categoryId,
+            @Query("subCategoryId") Long subCategoryId
     );
     
     /**

@@ -27,10 +27,10 @@ public class CategoryKeywordRepositoryImpl {
         this.service = service;
     }
 
-    public LiveData<BaseResponse<KeywordListResponse>> list(int page, int size, String query, String sortBy, String order) {
+    public LiveData<BaseResponse<KeywordListResponse>> list(int page, int size, String keyword, String matchValue, Integer type, Long categoryId, Long subCategoryId) {
         MutableLiveData<BaseResponse<KeywordListResponse>> liveData = new MutableLiveData<>();
         Long userId = SecurePreferences.getUserId();
-        service.list(page, size, query, userId > 0 ? userId : null).enqueue(new Callback<BaseResponse<KeywordListResponse>>() {
+        service.list(page, size, keyword, userId > 0 ? userId : null, matchValue, type, categoryId, subCategoryId).enqueue(new Callback<BaseResponse<KeywordListResponse>>() {
             @Override
             public void onResponse(Call<BaseResponse<KeywordListResponse>> call, Response<BaseResponse<KeywordListResponse>> response) {
                 if (response.isSuccessful() && response.body() != null) {

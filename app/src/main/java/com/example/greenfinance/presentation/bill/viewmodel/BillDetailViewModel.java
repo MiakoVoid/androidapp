@@ -29,7 +29,7 @@ public class BillDetailViewModel extends AndroidViewModel {
 
     public BillDetailViewModel(@NonNull Application application) {
         super(application);
-        billRepository = BillRepositoryImpl.getInstance();
+        this.billRepository = BillRepositoryImpl.getInstance(application);
     }
 
     /**

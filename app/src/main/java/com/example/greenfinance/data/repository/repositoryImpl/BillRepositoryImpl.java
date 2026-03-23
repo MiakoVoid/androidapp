@@ -5,7 +5,8 @@ import android.util.Log;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
-import com.example.greenfinance.common.event.DataRefreshBus;
+import com.example.greenfinance.data.local.AppDatabase;
+import com.example.greenfinance.data.local.dao.BillDao;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.remote.api.BillService;
@@ -13,8 +14,13 @@ import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 import com.example.greenfinance.data.repository.BillRepository;
 
+import android.content.Context;
 import java.math.BigDecimal;
+import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -24,14 +30,17 @@ public class BillRepositoryImpl implements BillRepository {
     private static final String TAG = "BillRepositoryImpl";
     private static BillRepositoryImpl instance;
     private final BillService billService;
+    private final BillDao billDao;
+    private final Executor executor = Executors.newSingleThreadExecutor();
 
-    private BillRepositoryImpl() {
+    private BillRepositoryImpl(Context context) {
         billService = ApiClient.getBillService();
+        billDao = AppDatabase.getInstance(context).billDao();
     }
 
-    public static BillRepositoryImpl getInstance() {
+    public static BillRepositoryImpl getInstance(Context context) {
         if (instance == null) {
-            instance = new BillRepositoryImpl();
+            instance = new BillRepositoryImpl(context);
         }
         return instance;
     }
@@ -64,21 +73,49 @@ public class BillRepositoryImpl implements BillRepository {
                     public void onResponse(Call<BaseResponse<BillListResponse>> call, 
                                          Response<BaseResponse<BillListResponse>> response) {
                         if (response.isSuccessful() && response.body() != null) {
-                            liveData.setValue(response.body());
+                            BaseResponse<BillListResponse> body = response.body();
+                            liveData.setValue(body);
+                            if (body.isSuccess() && body.getData() != null) {
+                                List<Bill> records = body.getData().getRecords();
+                                if (records != null && !records.isEmpty()) {
+                                    executor.execute(() -> billDao.insertBills(records));
+                                }
+                            }
                         } else {
                             Log.e(TAG, "获取账单列表失败: " + response.message());
-                            liveData.setValue(null);
+                            fallbackToLocal(liveData);
                         }
                     }
 
                     @Override
                     public void onFailure(Call<BaseResponse<BillListResponse>> call, Throwable t) {
                         Log.e(TAG, "获取账单列表网络错误: " + t.getMessage(), t);
-                        liveData.setValue(null);
+                        fallbackToLocal(liveData);
                     }
                 });
         
         return liveData;
+    }
+
+    private void fallbackToLocal(MutableLiveData<BaseResponse<BillListResponse>> liveData) {
+        // 尝试从本地加载（简单实现，不考虑分页和过滤条件）
+        billDao.getAllBills().observeForever(bills -> {
+            if (bills != null && !bills.isEmpty()) {
+                BaseResponse<BillListResponse> localResponse = new BaseResponse<>();
+                localResponse.setSuccess(true);
+                localResponse.setMessage("已加载本地缓存数据");
+                BillListResponse listResponse = new BillListResponse();
+                listResponse.setRecords(bills);
+                listResponse.setTotal(bills.size());
+                listResponse.setSize(bills.size());
+                listResponse.setCurrent(1);
+                listResponse.setPages(1);
+                localResponse.setData(listResponse);
+                liveData.setValue(localResponse);
+            } else {
+                liveData.setValue(null);
+            }
+        });
     }
 
     @Override
@@ -161,8 +198,9 @@ public class BillRepositoryImpl implements BillRepository {
                 if (response.isSuccessful() && response.body() != null) {
                     BaseResponse<Bill> body = response.body();
                     liveData.setValue(body);
-                    if (body.isSuccess()) {
-                        DataRefreshBus.notifyChanged();
+                    if (body.isSuccess() && body.getData() != null) {
+                        executor.execute(() -> billDao.insertBills(Collections.singletonList(body.getData())));
+                        com.example.greenfinance.common.event.DataRefreshBus.notifyChanged();
                     }
                 } else {
                     Log.e(TAG, "创建账单失败: " + response.message());
@@ -204,8 +242,9 @@ public class BillRepositoryImpl implements BillRepository {
                 if (response.isSuccessful() && response.body() != null) {
                     BaseResponse<Bill> body = response.body();
                     liveData.setValue(body);
-                    if (body.isSuccess()) {
-                        DataRefreshBus.notifyChanged();
+                    if (body.isSuccess() && body.getData() != null) {
+                        executor.execute(() -> billDao.insertBills(Collections.singletonList(body.getData())));
+                        com.example.greenfinance.common.event.DataRefreshBus.notifyChanged();
                     }
                 } else {
                     Log.e(TAG, "更新账单失败: " + response.message());
@@ -231,35 +270,26 @@ public class BillRepositoryImpl implements BillRepository {
     public LiveData<BaseResponse<Void>> deleteBill(long id) {
         MutableLiveData<BaseResponse<Void>> liveData = new MutableLiveData<>();
         
-        billService.deleteBill(id).enqueue(new Callback<BaseResponse<Object>>() {
+        billService.deleteBill(id).enqueue(new Callback<BaseResponse<Void>>() {
             @Override
-            public void onResponse(Call<BaseResponse<Object>> call, Response<BaseResponse<Object>> response) {
+            public void onResponse(Call<BaseResponse<Void>> call, Response<BaseResponse<Void>> response) {
                 if (response.isSuccessful() && response.body() != null) {
-                    BaseResponse<Object> body = response.body();
-                    BaseResponse<Void> mapped = new BaseResponse<>();
-                    mapped.setSuccess(body.isSuccess());
-                    mapped.setCode(body.getCode());
-                    mapped.setMessage(body.getMessage());
-                    liveData.setValue(mapped);
-                    if (mapped.isSuccess()) {
-                        DataRefreshBus.notifyChanged();
+                    BaseResponse<Void> body = response.body();
+                    liveData.setValue(body);
+                    if (body.isSuccess()) {
+                        executor.execute(() -> billDao.deleteById(id));
+                        com.example.greenfinance.common.event.DataRefreshBus.notifyChanged();
                     }
-                    return;
+                } else {
+                    Log.e(TAG, "删除账单失败: " + response.message());
+                    liveData.setValue(null);
                 }
-                Log.e(TAG, "删除账单失败: " + response.message());
-                BaseResponse<Void> errorResponse = new BaseResponse<>();
-                errorResponse.setSuccess(false);
-                errorResponse.setMessage("删除失败: " + response.message());
-                liveData.setValue(errorResponse);
             }
 
             @Override
-            public void onFailure(Call<BaseResponse<Object>> call, Throwable t) {
+            public void onFailure(Call<BaseResponse<Void>> call, Throwable t) {
                 Log.e(TAG, "删除账单网络错误: " + t.getMessage(), t);
-                BaseResponse<Void> errorResponse = new BaseResponse<>();
-                errorResponse.setSuccess(false);
-                errorResponse.setMessage("删除失败: " + t.getMessage());
-                liveData.setValue(errorResponse);
+                liveData.setValue(null);
             }
         });
         

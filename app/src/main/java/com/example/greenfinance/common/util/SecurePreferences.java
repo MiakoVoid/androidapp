@@ -33,6 +33,7 @@ public class SecurePreferences {
     private static final String KEY_CALENDAR_WEEK_START = "calendar_week_start";
     private static final String KEY_CALENDAR_SHOW_LUNAR = "calendar_show_lunar";
     private static final String KEY_BILL_MONTH_START_DAY = "bill_month_start_day";
+    private static final String KEY_CHECK_BEFORE_BILLING = "check_before_billing";
     
     private static SharedPreferences sharedPreferences;
     private static Context appContext;
@@ -198,5 +199,23 @@ public class SecurePreferences {
     
     public static int getBillMonthStartDay() {
         return sharedPreferences != null ? sharedPreferences.getInt(KEY_BILL_MONTH_START_DAY, 1) : 1;
+    }
+
+    /**
+     * 设置记账前是否校验（check配置）
+     * @param check 1表示开启校验（跳转确认页），0或其他表示关闭
+     */
+    public static void setCheckBeforeBilling(String check) {
+        if (sharedPreferences != null) {
+            sharedPreferences.edit().putString(KEY_CHECK_BEFORE_BILLING, check).apply();
+        }
+    }
+
+    /**
+     * 获取记账前是否校验的配置
+     * @return 默认返回"1"（开启校验）
+     */
+    public static String getCheckBeforeBilling() {
+        return sharedPreferences != null ? sharedPreferences.getString(KEY_CHECK_BEFORE_BILLING, "1") : "1";
     }
 }

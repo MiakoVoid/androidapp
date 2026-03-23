@@ -60,8 +60,8 @@ public class AvatarRepository {
         }
 
         // 3. 调用更新接口，传递本地文件
-        RequestBody userIdBody = RequestBody.create(MediaType.parse("text/plain"), String.valueOf(userId));
-        RequestBody requestFile = RequestBody.create(MediaType.parse("image/jpeg"), avatarFile);
+        RequestBody userIdBody = RequestBody.create(String.valueOf(userId), MediaType.parse("text/plain"));
+        RequestBody requestFile = RequestBody.create(avatarFile, MediaType.parse("image/jpeg"));
         MultipartBody.Part bodyPart = MultipartBody.Part.createFormData("file", avatarFile.getName(), requestFile);
 
         userService.uploadAvatar(userIdBody, bodyPart).enqueue(new Callback<BaseResponse<User>>() {

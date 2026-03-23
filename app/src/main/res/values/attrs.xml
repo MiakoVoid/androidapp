@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <declare-styleable name="ModernRingChart">
+        <attr name="ringThickness" format="dimension" />
+        <attr name="holeRadius" format="dimension" />
+        <attr name="centerTextSize" format="dimension" />
+        <attr name="centerValueSize" format="dimension" />
+        <attr name="labelSize" format="dimension" />
+        <attr name="animationDuration" format="integer" />
+        <attr name="minSectorAngle" format="float" /> <!-- 保证最小可见度 -->
+    </declare-styleable>
+</resources>

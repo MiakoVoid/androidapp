@@ -26,12 +26,16 @@ import androidx.lifecycle.ViewModelProvider;
 import com.example.greenfinance.R;
 import com.example.greenfinance.common.avatar.AvatarLoader;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
+import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.repository.repositoryImpl.AvatarRepository;
 import com.example.greenfinance.presentation.profile.viewmodel.ProfileViewModel;
 
 import java.util.Calendar;
 
+@SuppressWarnings("deprecation")
 public class ProfileFragment extends Fragment {
 
+    private static final String TAG = "ProfileFragment";
     private static final int REQUEST_PICK_IMAGE = 1001;
     private static final int REQUEST_CAMERA = 1002;
     private static final int PERMISSION_READ_STORAGE = 1003;
@@ -50,6 +54,7 @@ public class ProfileFragment extends Fragment {
     private View loadingIndicatorFirstDay;
     private TextView tvWeekStart;
     private com.google.android.material.switchmaterial.SwitchMaterial switchAutoCategory;
+    private com.google.android.material.switchmaterial.SwitchMaterial switchCheckBeforeBilling;
     private TextView btnExpectedExpenseHistory;
     private com.google.android.material.switchmaterial.SwitchMaterial switchAi;
     private View tvAiConfigTitle;
@@ -95,6 +100,7 @@ public class ProfileFragment extends Fragment {
         loadingIndicatorFirstDay = view.findViewById(R.id.loading_indicator_first_day);
         tvWeekStart = view.findViewById(R.id.tv_week_start);
         switchAutoCategory = view.findViewById(R.id.switch_auto_category);
+        switchCheckBeforeBilling = view.findViewById(R.id.switch_check_before_billing);
         btnExpectedExpenseHistory = view.findViewById(R.id.btn_expected_expense_history);
         switchAi = view.findViewById(R.id.switch_ai);
         tvAiConfigTitle = view.findViewById(R.id.tv_ai_config_title);
@@ -105,6 +111,12 @@ public class ProfileFragment extends Fragment {
         btnDeactivate = view.findViewById(R.id.btn_deactivate);
         btnLogout = view.findViewById(R.id.btn_logout);
         
+        // 自动创建分类开关行点击
+        ((android.view.View) switchAutoCategory.getParent()).setOnClickListener(v -> {
+            boolean current = viewModel.getAutoCreateCategory().getValue() != null && viewModel.getAutoCreateCategory().getValue();
+            viewModel.setAutoCreateCategory(!current);
+        });
+
         // 点击头像或编辑按钮，弹出选择对话框
         View.OnClickListener avatarClickListener = v -> showAvatarPickerDialog();
         ivAvatar.setOnClickListener(avatarClickListener);
@@ -134,6 +146,21 @@ public class ProfileFragment extends Fragment {
                 viewModel.setAutoCreateCategory(isChecked);
             }
         });
+
+        // 记账前确认开关
+        if (switchCheckBeforeBilling != null) {
+            ((android.view.View) switchCheckBeforeBilling.getParent()).setOnClickListener(v -> {
+                boolean current = viewModel.getCheckBeforeBilling().getValue() != null && viewModel.getCheckBeforeBilling().getValue();
+                viewModel.setCheckBeforeBilling(!current);
+            });
+            
+            switchCheckBeforeBilling.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                if (viewModel.getCheckBeforeBilling().getValue() != null && 
+                    viewModel.getCheckBeforeBilling().getValue() != isChecked) {
+                    viewModel.setCheckBeforeBilling(isChecked);
+                }
+            });
+        }
 
         // AI功能开关
         switchAi.setOnCheckedChangeListener((buttonView, isChecked) -> {
@@ -172,6 +199,18 @@ public class ProfileFragment extends Fragment {
     }
     
     private void setupObservers() {
+        viewModel.getAutoCreateCategory().observe(getViewLifecycleOwner(), enabled -> {
+            if (switchAutoCategory != null) {
+                switchAutoCategory.setChecked(enabled != null && enabled);
+            }
+        });
+
+        viewModel.getCheckBeforeBilling().observe(getViewLifecycleOwner(), enabled -> {
+            if (switchCheckBeforeBilling != null) {
+                switchCheckBeforeBilling.setChecked(enabled != null && enabled);
+            }
+        });
+
         // 观察昵称
         viewModel.getNickname().observe(getViewLifecycleOwner(), name -> {
             if (name != null) tvNickname.setText(name);
@@ -192,13 +231,6 @@ public class ProfileFragment extends Fragment {
             if (day != null) {
                 String weekStr = day == Calendar.MONDAY ? "周一" : "周日";
                 tvWeekStart.setText(weekStr);
-            }
-        });
-
-        // 观察自动创建分类开关
-        viewModel.getAutoCreateCategory().observe(getViewLifecycleOwner(), enabled -> {
-            if (enabled != null && switchAutoCategory.isChecked() != enabled) {
-                switchAutoCategory.setChecked(enabled);
             }
         });
 
