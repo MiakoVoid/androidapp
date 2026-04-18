@@ -21,7 +21,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/background_color"
-            app:elevation="0dp">
+            app:elevation="0dp"
+            app:layoutAnimation="@anim/fade_in">
 
             <com.google.android.material.appbar.MaterialToolbar
                 android:id="@+id/toolbar"
@@ -30,7 +31,10 @@
                 android:background="@color/background_color"
                 app:menu="@menu/home_menu"
                 app:popupTheme="@style/ThemeOverlay.GreenFinance.Toolbar.Popup"
-                app:navigationIconTint="@color/text_primary" />
+                app:navigationIconTint="@color/text_primary"
+                app:title="财务管理"
+                app:titleTextColor="@color/text_primary"
+                app:titleTextStyle="@style/ToolbarTitle" />
 
         </com.google.android.material.appbar.AppBarLayout>
 
@@ -40,15 +44,20 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:visibility="@{viewModel.error != null ? View.GONE : View.VISIBLE}"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior">
+            app:layout_behavior="@string/appbar_scrolling_view_behavior"
+            app:layoutAnimation="@anim/fade_in">
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rv_home_content"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
                 android:clipToPadding="false"
+                android:paddingTop="16dp"
+                android:paddingBottom="80dp"
                 android:paddingLeft="16dp"
                 android:paddingRight="16dp"
+                app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                app:itemAnimator="@android:anim/fade_in"
                 tools:itemCount="10"
                 tools:listitem="@layout/item_bill" />
         </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
@@ -58,6 +67,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
+            android:indeterminateTint="@color/primary_color"
             android:visibility="@{viewModel.loading &amp;&amp; viewModel.empty ? View.VISIBLE : View.GONE}" />
 
         <!-- 网络异常状态 -->
@@ -67,13 +77,15 @@
             android:layout_gravity="center"
             android:gravity="center"
             android:orientation="vertical"
-            android:visibility="@{viewModel.error != null ? View.VISIBLE : View.GONE}">
+            android:visibility="@{viewModel.error != null ? View.VISIBLE : View.GONE}"
+            android:layoutAnimation="@anim/fade_in">
 
             <ImageView
                 android:layout_width="100dp"
                 android:layout_height="100dp"
                 android:src="@drawable/ic_empty_state"
-                app:tint="@color/text_secondary" />
+                android:alpha="0.8"
+                app:tint="@color/primary_color" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -81,16 +93,23 @@
                 android:layout_marginTop="16dp"
                 android:text="@{viewModel.error}"
                 android:textColor="@color/text_secondary"
-                android:textSize="16sp" />
+                android:textSize="16sp"
+                android:gravity="center"
+                android:paddingHorizontal="24dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_retry"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="16dp"
                 android:text="重新加载"
-                android:onClick="@{() -> viewModel.refresh()}" />
+                android:onClick="@{() -> viewModel.refresh()}"
+                app:cornerRadius="24dp"
+                app:strokeColor="@color/primary_color"
+                app:strokeWidth="2dp"
+                app:backgroundTint="@color/white"
+                app:rippleColor="@color/primary_color_ripple" />
         </LinearLayout>
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>

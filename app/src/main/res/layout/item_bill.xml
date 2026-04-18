@@ -4,32 +4,36 @@
     style="@style/Widget.GreenFinance.BillItem.Card"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="6dp"
-    app:cardBackgroundColor="@color/surface_variant">
+    android:layout_marginBottom="12dp"
+    android:elevation="2dp"
+    android:translationZ="2dp"
+    app:cardBackgroundColor="@color/surface_color"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="2dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/surface_color"
         android:orientation="horizontal"
-        android:padding="12dp">
+        android:padding="16dp">
 
-    <ImageView
+        <ImageView
             android:id="@+id/iv_category_icon"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_gravity="center"
-            android:layout_marginStart="5dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_gravity="center_vertical"
             android:importantForAccessibility="no"
             android:src="@drawable/ic_category_food"
+            android:background="@drawable/bg_category_icon"
+            android:padding="8dp"
             app:tint="@color/primary_color" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/cb_select"
             android:layout_width="24dp"
             android:layout_height="24dp"
-            android:layout_gravity="center"
-            android:layout_marginStart="5dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="8dp"
             android:visibility="gone" />
 
         <!-- 账单信息 -->
@@ -44,7 +48,8 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:gravity="center_vertical">
 
                 <TextView
                     android:id="@+id/tv_category"
@@ -65,8 +70,8 @@
                     android:layout_gravity="center_vertical"
                     android:layout_marginEnd="8dp"
                     android:background="@drawable/bg_refund_tag"
-                    android:paddingHorizontal="4dp"
-                    android:paddingVertical="1dp"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="4dp"
                     android:text="退款"
                     android:visibility="gone" />
 
@@ -101,7 +106,7 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
@@ -132,7 +137,7 @@
                 style="@style/TextAppearance.GreenFinance.BillItem.Remark"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
+                android:layout_marginTop="4dp"
                 android:text="备注"
                 android:visibility="gone" />
         </LinearLayout>
