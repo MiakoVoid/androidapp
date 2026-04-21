@@ -28,15 +28,26 @@ public final class OcrResultBus {
     }
 
     public static void postResult(List<Bill> bills) {
+        // 先清除错误状态，确保只有一种状态
+        INSTANCE.error.postValue(null);
         INSTANCE.result.postValue(bills);
     }
 
     public static void postError(String msg) {
+        // 先清除结果状态，确保只有一种状态
+        INSTANCE.result.postValue(null);
         INSTANCE.error.postValue(msg);
     }
     
     public static void clear() {
-        INSTANCE.result.postValue(null);
-        INSTANCE.error.postValue(null);
+        // 使用 setValue 在主线程同步清理
+        // 如果不在主线程，使用 postValue
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) {
+            INSTANCE.result.setValue(null);
+            INSTANCE.error.setValue(null);
+        } else {
+            INSTANCE.result.postValue(null);
+            INSTANCE.error.postValue(null);
+        }
     }
 }

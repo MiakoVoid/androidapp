@@ -4,16 +4,18 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.content.Intent;
 import android.graphics.Rect;
-import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
 import android.util.Log;
 import android.view.Menu;
+import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
@@ -23,7 +25,6 @@ import com.example.greenfinance.common.util.FabGestureHandler;
 import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.example.greenfinance.presentation.bill.view.ManualBillingActivity;
-import com.example.greenfinance.presentation.bill.view.ScreenCapturePermissionActivity;
 import com.example.greenfinance.presentation.bill.view.ScreenshotBillingActivity;
 import com.example.greenfinance.presentation.bill.view.TextBillingDialogFragment;
 import com.example.greenfinance.presentation.calendar.view.CalendarFragment;
@@ -134,6 +135,53 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
         }
     }
     
+    @Override
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
+        if (item.getItemId() == R.id.action_help) {
+            showHelpInterface();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
+    /**
+     * 以界面形式展示帮助内容
+     */
+    public void showHelpInterface() {
+        View helpView = getLayoutInflater().inflate(R.layout.dialog_help_interface, null);
+        
+        AlertDialog helpDialog = new AlertDialog.Builder(this, R.style.HelpDialogTheme)
+                .setView(helpView)
+                .create();
+        
+        // 设置关闭按钮
+        View btnClose = helpView.findViewById(R.id.btn_close_help);
+        if (btnClose != null) {
+            btnClose.setOnClickListener(v -> helpDialog.dismiss());
+        }
+        
+        // 设置手势说明内容
+        TextView tvGestures = helpView.findViewById(R.id.tv_gesture_instructions);
+        if (tvGestures != null) {
+            String instructions = "• 向左滑动：手动记账\n" +
+                                 "• 向右滑动：文字记账\n" +
+                                 "• 向上滑动：截图记账\n" +
+                                 "• 普通点击：展开菜单";
+            tvGestures.setText(instructions);
+        }
+
+        helpDialog.show();
+        
+        // 调整对话框大小
+        if (helpDialog.getWindow() != null) {
+            android.view.WindowManager.LayoutParams params = helpDialog.getWindow().getAttributes();
+            params.width = (int) (getResources().getDisplayMetrics().widthPixels * 0.9);
+            params.height = android.view.WindowManager.LayoutParams.WRAP_CONTENT;
+            helpDialog.getWindow().setAttributes(params);
+            helpDialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
+    }
+
     private void initViews() {
         try {
             setupNavigationAndGestures();
@@ -220,7 +268,6 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
     private void setupFabGestures() {
         try {
             FloatingActionButton fab = findViewById(R.id.fab_add_bill);
-            View fabContainer = findViewById(R.id.fab_container);
 
             // 创建手势处理器
             FabGestureHandler fabGestureHandler = new FabGestureHandler(this);
@@ -425,42 +472,42 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
     }
     
     /**
-     * 处理FAB左滑手势，进入截图记账页面
+     * 处理FAB左滑手势，进入手动记账页面
      */
     public void onFabSwipeLeft() {
-        try {
-            // 关闭FAB选项菜单（如果打开）
-            closeFabOptionsMenu();
-            // 直接进入截图记账页面
-            navigateToScreenshotBilling();
-        } catch (Exception e) {
-            Log.e(TAG, "Error handling FAB swipe left", e);
-        }
-    }
-    
-    /**
-     * 处理FAB右滑手势，进入手动记账页面
-     */
-    public void onFabSwipeRight() {
         try {
             // 关闭FAB选项菜单（如果打开）
             closeFabOptionsMenu();
             // 直接进入手动记账页面
             navigateToManualBilling();
         } catch (Exception e) {
-            Log.e(TAG, "Error handling FAB swipe right", e);
+            Log.e(TAG, "Error handling FAB swipe left", e);
         }
     }
     
     /**
-     * 处理FAB上滑手势，进入文字记账页面
+     * 处理FAB右滑手势，进入文字记账页面
      */
-    public void onFabSwipeUp() {
+    public void onFabSwipeRight() {
         try {
             // 关闭FAB选项菜单（如果打开）
             closeFabOptionsMenu();
             // 直接打开文字记账弹窗
             openTextBillingDialog();
+        } catch (Exception e) {
+            Log.e(TAG, "Error handling FAB swipe right", e);
+        }
+    }
+    
+    /**
+     * 处理FAB上滑手势，进入截图记账页面
+     */
+    public void onFabSwipeUp() {
+        try {
+            // 关闭FAB选项菜单（如果打开）
+            closeFabOptionsMenu();
+            // 直接进入截图记账页面
+            navigateToScreenshotBilling();
         } catch (Exception e) {
             Log.e(TAG, "Error handling FAB swipe up", e);
         }
@@ -512,8 +559,8 @@ public class MainActivity extends AppCompatActivity implements FabGestureHandler
         return super.dispatchTouchEvent(ev);
     }
 
-    @Override
     @SuppressWarnings("deprecation")
+    @Override
     public void finish() {
         try {
             super.finish();

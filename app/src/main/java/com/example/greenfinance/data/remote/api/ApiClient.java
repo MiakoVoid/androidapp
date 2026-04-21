@@ -35,7 +35,8 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class ApiClient {
 //    private static final String BASE_URL = "http://localhost:8080/api/"; // 配合 adb reverse 使用
 //    private static final String BASE_URL = "http://10.0.2.2:8080/api/"; // 模拟器访问本地服务器的地址，必须以/结尾
-    private static final String BASE_URL = "http://10.42.159.165:8080/api/";
+//    private static final String BASE_URL = "https://mhavgyamspwf.ap-northeast-1.clawcloudrun.com/api/";
+    private static final String BASE_URL = "http://10.162.51.165:8080/api/";
     private static final String TAG = "ApiClient";
     private static Retrofit retrofit = null;
     private static Gson gsonInstance = null;

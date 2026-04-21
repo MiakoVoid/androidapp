@@ -231,6 +231,15 @@ public class ProfileViewModel extends AndroidViewModel {
                         nickname.setValue(user.getUsername());
                         repository.setNickname(user.getUsername());
                     }
+                    
+                    // 同步头像路径
+                    if (user.getAvatarPath() != null && !user.getAvatarPath().isEmpty()) {
+                        SecurePreferences.saveAvatarLocalPath(user.getAvatarPath());
+                        // 同时尝试构建远程URL（如果路径是相对路径）
+                        String remoteUrl = AvatarRepository.buildAvatarUrl(user.getAvatarPath());
+                        SecurePreferences.saveAvatarUri(remoteUrl);
+                    }
+
                     String meta = buildUserMeta(user);
                     userMeta.setValue(meta);
                 } else {
@@ -326,23 +335,20 @@ public class ProfileViewModel extends AndroidViewModel {
     }
 
     public LiveData<Boolean> logout() {
-        MutableLiveData<Boolean> result = new MutableLiveData<>();
-        userRepository.logout().observeForever(response -> {
-            result.setValue(response != null && response.isSuccess());
-        });
-        return result;
+        // 使用 AuthRepository 的登出逻辑，它已包含清除本地凭据和服务器请求
+        return authRepository.logout();
     }
 
     public LiveData<BaseResponse<AvatarRepository.AvatarUpdateResult>> uploadAvatar(android.net.Uri imageUri) {
-        // 获取当前用户 ID
-        User user = null;
-        if (repository != null) {
-            String nickname = repository.getNickname();
-            // 这里我们可能需要从 repository 获取完整的 User 对象，或者通过 getProfile 同步
+        long userId = SecurePreferences.getUserId();
+        if (userId <= 0) {
+            MutableLiveData<BaseResponse<AvatarRepository.AvatarUpdateResult>> errorData = new MutableLiveData<>();
+            BaseResponse<AvatarRepository.AvatarUpdateResult> error = new BaseResponse<>();
+            error.setSuccess(false);
+            error.setMessage("用户未登录");
+            errorData.setValue(error);
+            return errorData;
         }
-        
-        // 简化：从 SecurePreferences 获取或硬编码，正式环境应从 Repository 获取
-        long userId = 1; // FIXME: 应该从当前登录态获取真实的 userId
         
         return avatarRepository.updateAvatar(getApplication(), userId, imageUri);
     }

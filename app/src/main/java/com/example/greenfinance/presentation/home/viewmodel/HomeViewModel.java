@@ -1,7 +1,9 @@
 package com.example.greenfinance.presentation.home.viewmodel;
 
+import android.app.Application;
 import android.util.Log;
 
+import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
@@ -12,41 +14,39 @@ import com.example.greenfinance.R;
 import com.example.greenfinance.common.util.BillDateGroupUtil;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.Budget;
-import com.example.greenfinance.data.model.FinancialAdvice;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
-import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
-import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
-import com.example.greenfinance.data.repository.repositoryImpl.BudgetRepositoryImpl;
-import com.example.greenfinance.data.repository.AiRepository;
+import com.example.greenfinance.data.remote.response.BillStatistics;
 import com.example.greenfinance.data.repository.BillRepository;
 import com.example.greenfinance.data.repository.BudgetRepository;
+import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.BudgetRepositoryImpl;
+import com.example.greenfinance.presentation.common.BaseViewModel;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
-import java.util.Locale;
 
-import com.example.greenfinance.presentation.common.BaseViewModel;
-import android.app.Application;
-import androidx.annotation.NonNull;
+import lombok.Getter;
 
 public class HomeViewModel extends BaseViewModel {
     private static final String TAG = "HomeViewModel";
 
     private final BillRepository billRepository;
     private final BudgetRepository budgetRepository;
-    private final AiRepository aiRepository;
-    
+
     private final MutableLiveData<String> searchQuery = new MutableLiveData<>("");
 
     // UI Data
-    public final LiveData<String> todayExpense;
-    public final LiveData<String> monthExpense;
-    public final LiveData<String> monthIncome;
+    @Getter
+    public LiveData<String> todayExpense;
+    @Getter
+    public LiveData<String> monthExpense;
+    @Getter
+    public LiveData<String> monthIncome;
+    @Getter
     public final LiveData<Boolean> hasBills;
     
     // Bill List Data with State
@@ -57,22 +57,17 @@ public class HomeViewModel extends BaseViewModel {
     public final LiveData<Boolean> empty = _empty;
 
     private final MutableLiveData<Boolean> _budgetLoading = new MutableLiveData<>(false);
-    public final LiveData<Boolean> budgetLoading = _budgetLoading;
 
     private final MutableLiveData<String> _budgetError = new MutableLiveData<>();
-    public final LiveData<String> budgetError = _budgetError;
 
     // Budget related
-    private final LiveData<BigDecimal> monthExpenseAmount;
+    private final LiveData<BillStatistics> statisticsData;
     private final LiveData<Budget> budgetData;
     
-    private final MediatorLiveData<String> remainingBudget = new MediatorLiveData<>();
-    private final MediatorLiveData<Integer> budgetProgress = new MediatorLiveData<>();
-    private final MediatorLiveData<Integer> budgetProgressColor = new MediatorLiveData<>();
-    private final MediatorLiveData<String> budgetUsageText = new MediatorLiveData<>();
-    private final MediatorLiveData<Boolean> hasBudget = new MediatorLiveData<>();
+    private final MediatorLiveData<com.example.greenfinance.presentation.home.adapter.HomeAdapter.HeaderData> _headerData = new MediatorLiveData<>();
+    public final LiveData<com.example.greenfinance.presentation.home.adapter.HomeAdapter.HeaderData> headerData = _headerData;
 
-    private final MutableLiveData<Boolean> refreshTrigger = new MutableLiveData<>();
+    private final MutableLiveData<Long> refreshTrigger = new MutableLiveData<>(0L);
     private final MediatorLiveData<Boolean> _isRefreshing = new MediatorLiveData<>();
     public final LiveData<Boolean> isRefreshing = _isRefreshing;
 
@@ -82,68 +77,46 @@ public class HomeViewModel extends BaseViewModel {
     private final MutableLiveData<Boolean> _incomeLoading = new MutableLiveData<>(false);
 
     public HomeViewModel(@NonNull Application application) {
-        this(application, BillRepositoryImpl.getInstance(application), BudgetRepositoryImpl.getInstance(), AiRepositoryImpl.getInstance());
-    }
-    
-    public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository) {
-        this(application, billRepository, budgetRepository, AiRepositoryImpl.getInstance());
+        this(application, BillRepositoryImpl.getInstance(application), BudgetRepositoryImpl.getInstance());
     }
 
-    public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository, AiRepository aiRepository) {
+    public HomeViewModel(@NonNull Application application, BillRepository billRepository, BudgetRepository budgetRepository) {
         super(application);
         this.billRepository = billRepository;
         this.budgetRepository = budgetRepository;
-        this.aiRepository = aiRepository;
 
-        // Today Expense
-        todayExpense = Transformations.switchMap(refreshTrigger, trigger -> {
-            String[] times = getTodayRange();
+        // Fetch Statistics from Backend (New optimization)
+        statisticsData = Transformations.switchMap(refreshTrigger, trigger -> {
             _todayLoading.setValue(true);
-            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
-                _todayLoading.setValue(false);
-                BigDecimal total = BigDecimal.ZERO;
-                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
-                    for (Bill bill : response.getData().getRecords()) {
-                        total = total.add(bill.getAmount());
-                    }
-                }
-                return "¥" + total.setScale(2, RoundingMode.HALF_UP).toString();
-            });
-        });
-
-        // Month Expense Source (Raw Amount)
-        monthExpenseAmount = Transformations.switchMap(refreshTrigger, trigger -> {
-            String[] times = getMonthRange();
             _monthLoading.setValue(true);
-            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 2), response -> {
+            _incomeLoading.setValue(true);
+            return Transformations.map(billRepository.getBillStatistics(), response -> {
+                _todayLoading.setValue(false);
                 _monthLoading.setValue(false);
-                BigDecimal total = BigDecimal.ZERO;
-                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
-                    for (Bill bill : response.getData().getRecords()) {
-                        total = total.add(bill.getAmount());
-                    }
+                _incomeLoading.setValue(false);
+                if (response != null && response.isSuccess()) {
+                    return response.getData();
                 }
-                return total;
+                return null;
             });
         });
 
-        // Month Expense String
-        monthExpense = Transformations.map(monthExpenseAmount, amount -> "¥" + amount.setScale(2, RoundingMode.HALF_UP).toString());
+        // Today Expense from Statistics
+        todayExpense = Transformations.map(statisticsData, stats -> {
+            BigDecimal amount = stats != null && stats.getTodayExpense() != null ? stats.getTodayExpense() : BigDecimal.ZERO;
+            return "¥" + amount.setScale(2, RoundingMode.HALF_UP).toString();
+        });
 
-        // Month Income
-        monthIncome = Transformations.switchMap(refreshTrigger, trigger -> {
-            String[] times = getMonthRange();
-            _incomeLoading.setValue(true);
-            return Transformations.map(billRepository.getBillList(1, 100, times[0], times[1], null, null, 1), response -> {
-                _incomeLoading.setValue(false);
-                BigDecimal total = BigDecimal.ZERO;
-                if (response != null && response.isSuccess() && response.getData() != null && response.getData().getRecords() != null) {
-                    for (Bill bill : response.getData().getRecords()) {
-                        total = total.add(bill.getAmount());
-                    }
-                }
-                return "¥" + total.setScale(2, RoundingMode.HALF_UP).toString();
-            });
+        // Month Expense String from Statistics
+        monthExpense = Transformations.map(statisticsData, stats -> {
+            BigDecimal amount = stats != null && stats.getMonthExpense() != null ? stats.getMonthExpense() : BigDecimal.ZERO;
+            return "¥" + amount.setScale(2, RoundingMode.HALF_UP).toString();
+        });
+
+        // Month Income from Statistics
+        monthIncome = Transformations.map(statisticsData, stats -> {
+            BigDecimal amount = stats != null && stats.getMonthIncome() != null ? stats.getMonthIncome() : BigDecimal.ZERO;
+            return "¥" + amount.setScale(2, RoundingMode.HALF_UP).toString();
         });
 
         // Has Bills
@@ -172,25 +145,110 @@ public class HomeViewModel extends BaseViewModel {
             });
         });
 
-        // Setup Budget Mediators
-        setupBudgetMediators();
-
         // Setup Refreshing Mediator
         setupRefreshingMediator();
+
+        // Setup Consolidated Header Mediator
+        setupHeaderMediator();
 
         // Initial Load
         refresh();
     }
 
+    private void setupHeaderMediator() {
+        androidx.lifecycle.Observer<Object> updateHeader = trigger -> {
+            Budget budget = budgetData.getValue();
+            BillStatistics stats = statisticsData.getValue();
+
+            BigDecimal todayExp = stats != null && stats.getTodayExpense() != null ? stats.getTodayExpense() : BigDecimal.ZERO;
+            BigDecimal monthExp = stats != null && stats.getMonthExpense() != null ? stats.getMonthExpense() : BigDecimal.ZERO;
+            BigDecimal monthInc = stats != null && stats.getMonthIncome() != null ? stats.getMonthIncome() : BigDecimal.ZERO;
+
+            String todayStr = "¥" + todayExp.setScale(2, RoundingMode.HALF_UP).toString();
+            String mExpenseStr = "¥" + monthExp.setScale(2, RoundingMode.HALF_UP).toString();
+            String mIncomeStr = "¥" + monthInc.setScale(2, RoundingMode.HALF_UP).toString();
+
+            BigDecimal expense = BigDecimal.ZERO;
+            BigDecimal budgetAmount = BigDecimal.ZERO;
+            if (stats != null) {
+                expense = stats.getBudgetUsed() != null ? stats.getBudgetUsed() : monthExp;
+                budgetAmount = stats.getMonthBudget() != null ? stats.getMonthBudget() : BigDecimal.ZERO;
+            }
+            if (budgetAmount.compareTo(BigDecimal.ZERO) == 0 && budget != null && budget.getAmount() != null) {
+                budgetAmount = BigDecimal.valueOf(budget.getAmount());
+            }
+            if (expense.compareTo(BigDecimal.ZERO) == 0 && budget != null && budget.getUsedAmount() != null) {
+                expense = BigDecimal.valueOf(budget.getUsedAmount());
+            }
+
+            boolean isBudgetSet = budgetAmount.compareTo(BigDecimal.ZERO) > 0;
+            int progress = 0;
+            int color = R.color.budget_sufficient;
+            String usageText = "请先设置预算";
+            String dailyText = "";
+
+            if (isBudgetSet) {
+                BigDecimal remaining;
+                BigDecimal dailyBudget = stats != null && stats.getDailyBudget() != null ? stats.getDailyBudget() : BigDecimal.ZERO;
+                BigDecimal todayRemaining = stats != null && stats.getTodayRemaining() != null ? stats.getTodayRemaining() : BigDecimal.ZERO;
+
+                if (stats != null && stats.getTodayRemaining() != null) {
+                    remaining = stats.getTodayRemaining();
+                } else if (budget != null && budget.getRemainingAmount() != null) {
+                    remaining = BigDecimal.valueOf(budget.getRemainingAmount());
+                } else {
+                    remaining = budgetAmount.subtract(expense);
+                }
+
+                if (budget != null && budget.getUsageRate() != null) {
+                    progress = BigDecimal.valueOf(budget.getUsageRate()).setScale(0, RoundingMode.HALF_UP).intValue();
+                } else if (budgetAmount.compareTo(BigDecimal.ZERO) > 0) {
+                    progress = expense.multiply(new BigDecimal("100")).divide(budgetAmount, 0, RoundingMode.HALF_UP).intValue();
+                }
+                
+                color = progress < 80 ? R.color.budget_sufficient : 
+                        progress < 100 ? R.color.budget_warning : R.color.budget_exceeded;
+                
+                usageText = "¥" + expense.setScale(2, RoundingMode.HALF_UP).toString() + " / ¥" + budgetAmount.setScale(2, RoundingMode.HALF_UP).toString();
+                
+                if (stats != null && stats.getTodayRemaining() != null) {
+                    BigDecimal remainingVal = stats.getTodayRemaining();
+                    if (remainingVal.compareTo(BigDecimal.ZERO) >= 0) {
+                        dailyText = "今日剩余可用：¥" + remainingVal.setScale(2, RoundingMode.HALF_UP).toString();
+                    } else {
+                        dailyText = "今日已超额：¥" + remainingVal.abs().setScale(2, RoundingMode.HALF_UP).toString();
+                    }
+                } else {
+                    dailyText = "今日预算：¥" + dailyBudget.setScale(2, RoundingMode.HALF_UP).toString();
+                }
+            }
+
+            com.example.greenfinance.presentation.home.adapter.HomeAdapter.HeaderData data = 
+                new com.example.greenfinance.presentation.home.adapter.HomeAdapter.HeaderData(
+                    todayStr, mExpenseStr, mIncomeStr, progress, color, usageText, dailyText, isBudgetSet
+                );
+            
+            if (!data.equals(_headerData.getValue())) {
+                _headerData.setValue(data);
+            }
+        };
+
+        _headerData.addSource(statisticsData, updateHeader);
+        _headerData.addSource(budgetData, updateHeader);
+    }
+
     private void setupRefreshingMediator() {
         androidx.lifecycle.Observer<Boolean> updateRefreshing = trigger -> {
             boolean isAnyLoading = 
-                Boolean.TRUE.equals(_billsLoading.getValue()) ||
-                Boolean.TRUE.equals(_todayLoading.getValue()) ||
-                Boolean.TRUE.equals(_monthLoading.getValue()) ||
-                Boolean.TRUE.equals(_incomeLoading.getValue()) ||
+                Boolean.TRUE.equals(_billsLoading.getValue()) || 
+                Boolean.TRUE.equals(_todayLoading.getValue()) || 
+                Boolean.TRUE.equals(_monthLoading.getValue()) || 
+                Boolean.TRUE.equals(_incomeLoading.getValue()) || 
                 Boolean.TRUE.equals(_budgetLoading.getValue());
-            _isRefreshing.setValue(isAnyLoading);
+            
+            if (_isRefreshing.getValue() == null || _isRefreshing.getValue() != isAnyLoading) {
+                _isRefreshing.setValue(isAnyLoading);
+            }
         };
 
         _isRefreshing.addSource(_billsLoading, updateRefreshing);
@@ -201,7 +259,7 @@ public class HomeViewModel extends BaseViewModel {
     }
 
     public void refresh() {
-        refreshTrigger.setValue(true);
+        refreshTrigger.setValue(android.os.SystemClock.elapsedRealtime());
         loadFullBillList();
     }
 
@@ -302,91 +360,26 @@ public class HomeViewModel extends BaseViewModel {
     }
 
     private void decodeUTF8(Bill bill) {
+        if (bill == null) return;
+        bill.setMerchant(safeURLDecode(bill.getMerchant()));
+        bill.setRemark(safeURLDecode(bill.getRemark()));
+        bill.setCategoryName(safeURLDecode(bill.getCategoryName()));
+    }
+
+    private String safeURLDecode(String input) {
+        if (input == null || input.isEmpty()) return input;
+        // 如果字符串中没有 %，URLDecoder 主要是处理 + 转空格，
+        // 但如果不是真正的 URL 编码数据，这可能会导致意外修改原始数据。
+        // 这里我们主要处理 % 导致的解码错误。
         try {
-            if (bill.getMerchant() != null) {
-                bill.setMerchant(java.net.URLDecoder.decode(bill.getMerchant(), "UTF-8"));
-            }
-            if (bill.getRemark() != null) {
-                bill.setRemark(java.net.URLDecoder.decode(bill.getRemark(), "UTF-8"));
-            }
-            if (bill.getCategoryName() != null) {
-                bill.setCategoryName(java.net.URLDecoder.decode(bill.getCategoryName(), "UTF-8"));
-            }
+            return java.net.URLDecoder.decode(input, "UTF-8");
+        } catch (IllegalArgumentException e) {
+            // 如果解码失败（如包含无效的 % 序列），则返回原字符串
+            return input;
         } catch (Exception e) {
-            Log.e(TAG, "Error decoding UTF-8", e);
+            Log.w(TAG, "URL decoding failed for string: " + input);
+            return input;
         }
-    }
-
-    private void setupBudgetMediators() {
-        // Observer for both budget and expense to update all budget UI fields
-        androidx.lifecycle.Observer<Object> updateBudgetUI = trigger -> {
-            Budget budget = budgetData.getValue();
-
-            BigDecimal expense = monthExpenseAmount.getValue();
-            if (expense == null) {
-                expense = BigDecimal.ZERO;
-            }
-            if (budget != null && budget.getUsedAmount() != null) {
-                expense = BigDecimal.valueOf(budget.getUsedAmount());
-            }
-            
-            BigDecimal budgetAmount = BigDecimal.ZERO;
-            if (budget != null && budget.getAmount() != null) {
-                budgetAmount = BigDecimal.valueOf(budget.getAmount());
-            }
-            
-            boolean isBudgetSet = budgetAmount.compareTo(BigDecimal.ZERO) > 0;
-            hasBudget.setValue(isBudgetSet);
-
-            if (isBudgetSet) {
-                BigDecimal remaining;
-                if (budget != null && budget.getRemainingAmount() != null) {
-                    remaining = BigDecimal.valueOf(budget.getRemainingAmount());
-                } else {
-                    remaining = budgetAmount.subtract(expense);
-                }
-                
-                remainingBudget.setValue("¥" + remaining.setScale(2, RoundingMode.HALF_UP).toString());
-                
-                int progress;
-                if (budget != null && budget.getUsageRate() != null) {
-                    progress = new BigDecimal(budget.getUsageRate()).setScale(0, RoundingMode.HALF_UP).intValue();
-                } else {
-                    progress = expense.multiply(new BigDecimal("100")).divide(budgetAmount, 0, RoundingMode.HALF_UP).intValue();
-                }
-                budgetProgress.setValue(progress);
-                
-                int colorRes = progress < 80 ? R.color.budget_sufficient : 
-                              progress < 100 ? R.color.budget_warning : R.color.budget_exceeded;
-                budgetProgressColor.setValue(colorRes);
-                
-                budgetUsageText.setValue("¥" + expense.setScale(2, RoundingMode.HALF_UP).toString() + "/" + "¥" + budgetAmount.setScale(2, RoundingMode.HALF_UP).toString());
-            } else {
-                remainingBudget.setValue("¥0.00");
-                budgetProgress.setValue(0);
-                budgetProgressColor.setValue(R.color.budget_sufficient);
-                budgetUsageText.setValue("请先设置预算");
-            }
-        };
-
-        remainingBudget.addSource(monthExpenseAmount, updateBudgetUI);
-        remainingBudget.addSource(budgetData, updateBudgetUI);
-        
-        budgetProgress.addSource(monthExpenseAmount, updateBudgetUI);
-        budgetProgress.addSource(budgetData, updateBudgetUI);
-        
-        budgetProgressColor.addSource(monthExpenseAmount, updateBudgetUI);
-        budgetProgressColor.addSource(budgetData, updateBudgetUI);
-        
-        budgetUsageText.addSource(monthExpenseAmount, updateBudgetUI);
-        budgetUsageText.addSource(budgetData, updateBudgetUI);
-        
-        hasBudget.addSource(monthExpenseAmount, updateBudgetUI);
-        hasBudget.addSource(budgetData, updateBudgetUI);
-    }
-
-    public void loadRealData() {
-        refresh();
     }
 
     public void setSearchQuery(String query) {
@@ -394,49 +387,6 @@ public class HomeViewModel extends BaseViewModel {
         loadFullBillList();
     }
 
-    private String[] getTodayRange() {
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        String start = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        
-        calendar.set(Calendar.HOUR_OF_DAY, 23);
-        calendar.set(Calendar.MINUTE, 59);
-        calendar.set(Calendar.SECOND, 59);
-        calendar.set(Calendar.MILLISECOND, 999);
-        String end = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        return new String[]{start, end};
-    }
-
-    private String[] getMonthRange() {
-        Calendar calendar = Calendar.getInstance();
-        calendar.set(Calendar.DAY_OF_MONTH, 1);
-        calendar.set(Calendar.HOUR_OF_DAY, 0);
-        calendar.set(Calendar.MINUTE, 0);
-        calendar.set(Calendar.SECOND, 0);
-        calendar.set(Calendar.MILLISECOND, 0);
-        String start = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        
-        calendar.set(Calendar.DAY_OF_MONTH, calendar.getActualMaximum(Calendar.DAY_OF_MONTH));
-        calendar.set(Calendar.HOUR_OF_DAY, 23);
-        calendar.set(Calendar.MINUTE, 59);
-        calendar.set(Calendar.SECOND, 59);
-        calendar.set(Calendar.MILLISECOND, 999);
-        String end = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(calendar.getTime());
-        return new String[]{start, end};
-    }
-    
-    public LiveData<String> getTodayExpense() { return todayExpense; }
-    public LiveData<String> getMonthExpense() { return monthExpense; }
-    public LiveData<String> getMonthIncome() { return monthIncome; }
-    public LiveData<Boolean> getHasBills() { return hasBills; }
-    public LiveData<String> getRemainingBudget() { return remainingBudget; }
-    public LiveData<Integer> getBudgetProgress() { return budgetProgress; }
-    public LiveData<Integer> getBudgetProgressColor() { return budgetProgressColor; }
-    public LiveData<String> getBudgetUsageText() { return budgetUsageText; }
-    public LiveData<Boolean> getHasBudget() { return hasBudget; }
     public LiveData<Boolean> isRefreshing() { return isRefreshing; }
 
     public static class Factory implements androidx.lifecycle.ViewModelProvider.Factory {

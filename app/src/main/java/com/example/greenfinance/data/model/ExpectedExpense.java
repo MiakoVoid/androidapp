@@ -24,6 +24,7 @@ public class ExpectedExpense {
     private String remark;
     private Date dueDate;
     private int status; // 1-待支付，2-已支付，3-已取消
+    private int type; // 1-支出，2-收入
     private Date createTime;
     private Date updateTime;
 

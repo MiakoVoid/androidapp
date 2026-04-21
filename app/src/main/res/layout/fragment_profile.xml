@@ -267,7 +267,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="文字记账后跳转确认"
+                    android:text="记账确认"
                     android:textColor="@color/text_primary"
                     android:textSize="16sp" />
 

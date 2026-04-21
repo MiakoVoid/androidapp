@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.Category;
 import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.CategoryRepositoryImpl;
@@ -32,7 +33,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
     private final BillRepositoryImpl billRepository;
 
     // 收支类型
-    private final MutableLiveData<Boolean> isExpense = new MutableLiveData<>(true); // true为支出，false为收入
+    private final MutableLiveData<BillType> billType = new MutableLiveData<>(BillType.EXPENSE);
 
     // 金额相关
     private final MutableLiveData<StringBuilder> amountBuilder = new MutableLiveData<>(new StringBuilder());
@@ -58,8 +59,8 @@ public class ManualBillingViewModel extends AndroidViewModel {
     private final MutableLiveData<String> remark = new MutableLiveData<>("");
     private final MutableLiveData<String> orderNumber = new MutableLiveData<>("");
 
-    // 退款金额 - 已移除
-    // private final MutableLiveData<BigDecimal> refundAmount = new MutableLiveData<>(BigDecimal.ZERO);
+    // 退款金额
+    private final MutableLiveData<BigDecimal> refundAmount = new MutableLiveData<>(BigDecimal.ZERO);
 
     // 错误信息
     private final MutableLiveData<String> errorMessage = new MutableLiveData<>();
@@ -79,8 +80,8 @@ public class ManualBillingViewModel extends AndroidViewModel {
         billRepository = BillRepositoryImpl.getInstance(application);
         
         // 配置分类加载逻辑
-        LiveData<List<Category>> source = Transformations.switchMap(isExpense, expense -> {
-            return Transformations.map(categoryRepository.getCategories(expense ? 1 : 2), response -> {
+        LiveData<List<Category>> source = Transformations.switchMap(billType, type -> {
+            return Transformations.map(categoryRepository.getCategories(type.getValue()), response -> {
                 if (response != null && response.isSuccess()) {
                     return response.getData();
                 }
@@ -109,8 +110,8 @@ public class ManualBillingViewModel extends AndroidViewModel {
     }
 
     // Getter方法
-    public LiveData<Boolean> getIsExpense() {
-        return isExpense;
+    public LiveData<BillType> getBillType() {
+        return billType;
     }
 
     public LiveData<String> getErrorMessage() {
@@ -149,9 +150,9 @@ public class ManualBillingViewModel extends AndroidViewModel {
         return orderNumber;
     }
 
-    // public LiveData<BigDecimal> getRefundAmount() {
-    //    return refundAmount;
-    // }
+    public LiveData<BigDecimal> getRefundAmount() {
+        return refundAmount;
+    }
 
     // 保存状态的Getter方法
     public LiveData<Boolean> getSaveSuccess() {
@@ -164,9 +165,9 @@ public class ManualBillingViewModel extends AndroidViewModel {
     }
 
     // Setter方法
-    public void setIsExpense(boolean expense) {
-        if (isExpense.getValue() != expense) {
-            isExpense.setValue(expense);
+    public void setBillType(BillType type) {
+        if (billType.getValue() != type) {
+            billType.setValue(type);
             // loadCategories(); // switchMap会自动响应变化
         }
     }
@@ -207,9 +208,9 @@ public class ManualBillingViewModel extends AndroidViewModel {
         this.orderNumber.setValue(orderNumber);
     }
 
-    // public void setRefundAmount(BigDecimal amount) {
-    //    this.refundAmount.setValue(amount);
-    // }
+    public void setRefundAmount(BigDecimal amount) {
+        this.refundAmount.setValue(amount != null ? amount : BigDecimal.ZERO);
+    }
 
     /**
      * 移除旧的loadCategories方法
@@ -231,14 +232,14 @@ public class ManualBillingViewModel extends AndroidViewModel {
      * 切换到支出类型
      */
     public void switchToExpense() {
-        setIsExpense(true);
+        setBillType(BillType.EXPENSE);
     }
 
     /**
      * 切换到收入类型
      */
     public void switchToIncome() {
-        setIsExpense(false);
+        setBillType(BillType.INCOME);
     }
 
     /**
@@ -580,7 +581,7 @@ public class ManualBillingViewModel extends AndroidViewModel {
         merchant.setValue("");
         remark.setValue("");
         orderNumber.setValue("");
-        // refundAmount.setValue(BigDecimal.ZERO);
+        refundAmount.setValue(BigDecimal.ZERO);
         showResult.setValue(false);
     }
 
@@ -629,15 +630,15 @@ public class ManualBillingViewModel extends AndroidViewModel {
         Bill bill = new Bill();
 
         BigDecimal original = calculateExpression();
-        BigDecimal refund = BigDecimal.ZERO; // 已移除退款功能
+        BigDecimal refund = refundAmount.getValue() != null ? refundAmount.getValue() : BigDecimal.ZERO;
         BigDecimal finalAmount = original.subtract(refund);
 
         bill.setAmount(finalAmount);
         bill.setOriginalAmount(original);
         bill.setRefundAmount(refund);
 
-        Boolean expense = isExpense.getValue();
-        bill.setType(expense != null && expense ? 2 : 1); // 1-收入，2-支出
+        BillType type = billType.getValue();
+        bill.setType(type != null ? type : BillType.EXPENSE);
 
         Category category = selectedCategory.getValue();
         if (category != null) {
@@ -650,7 +651,12 @@ public class ManualBillingViewModel extends AndroidViewModel {
         if (subCategory != null) {
             bill.setSubCategoryId(subCategory.getId());
             bill.setSubCategoryName(subCategory.getName());
-            bill.setCategoryIcon(subCategory.getCategoryIcon());
+            // 如果子分类没有图标，则使用主分类的图标
+            if (subCategory.getCategoryIcon() != null && !subCategory.getCategoryIcon().isEmpty()) {
+                bill.setCategoryIcon(subCategory.getCategoryIcon());
+            } else if (category != null) {
+                bill.setCategoryIcon(category.getCategoryIcon());
+            }
         }
 
         bill.setMerchant(merchant.getValue());
@@ -682,14 +688,14 @@ public class ManualBillingViewModel extends AndroidViewModel {
         }
 
         // Set type
-        setIsExpense(bill.getType() == 1);
+        setBillType(bill.getType() != null ? bill.getType() : BillType.EXPENSE);
 
         // Set merchant, remark, etc.
         if (bill.getMerchant() != null) merchant.setValue(bill.getMerchant());
         if (bill.getRemark() != null) remark.setValue(bill.getRemark());
         if (bill.getOrderNumber() != null) orderNumber.setValue(bill.getOrderNumber());
         
-        // if (bill.getRefundAmount() != null) refundAmount.setValue(bill.getRefundAmount());
+        if (bill.getRefundAmount() != null) refundAmount.setValue(bill.getRefundAmount());
         // Set date
         if (bill.getBillTime() != null) {
             Calendar calendar = Calendar.getInstance();

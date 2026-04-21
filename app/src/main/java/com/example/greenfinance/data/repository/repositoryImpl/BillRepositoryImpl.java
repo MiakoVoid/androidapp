@@ -14,11 +14,12 @@ import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 import com.example.greenfinance.data.repository.BillRepository;
 
+import com.example.greenfinance.data.remote.response.BillStatistics;
+
 import android.content.Context;
 import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 
@@ -297,13 +298,13 @@ public class BillRepositoryImpl implements BillRepository {
     }
 
     @Override
-    public LiveData<BaseResponse<Map<String, BigDecimal>>> getBillStatistics() {
-        MutableLiveData<BaseResponse<Map<String, BigDecimal>>> liveData = new MutableLiveData<>();
+    public LiveData<BaseResponse<BillStatistics>> getBillStatistics() {
+        MutableLiveData<BaseResponse<BillStatistics>> liveData = new MutableLiveData<>();
 
-        billService.getBillStatistics().enqueue(new Callback<BaseResponse<Map<String, BigDecimal>>>() {
+        billService.getBillStatistics().enqueue(new Callback<BaseResponse<BillStatistics>>() {
             @Override
-            public void onResponse(Call<BaseResponse<Map<String, BigDecimal>>> call,
-                                   Response<BaseResponse<Map<String, BigDecimal>>> response) {
+            public void onResponse(Call<BaseResponse<BillStatistics>> call,
+                                   Response<BaseResponse<BillStatistics>> response) {
                 if (response.isSuccessful() && response.body() != null) {
                     liveData.setValue(response.body());
                 } else {
@@ -313,7 +314,7 @@ public class BillRepositoryImpl implements BillRepository {
             }
 
             @Override
-            public void onFailure(Call<BaseResponse<Map<String, BigDecimal>>> call, Throwable t) {
+            public void onFailure(Call<BaseResponse<BillStatistics>> call, Throwable t) {
                 Log.e(TAG, "获取统计数据网络错误：" + t.getMessage(), t);
                 liveData.setValue(null);
             }

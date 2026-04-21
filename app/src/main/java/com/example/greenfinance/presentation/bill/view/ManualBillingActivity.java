@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.greenfinance.R;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.Category;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.repository.BillRepository;
@@ -312,6 +313,12 @@ public class ManualBillingActivity extends AppCompatActivity implements Category
     }
 
     private void observeViewModel() {
+        // 观察收支类型变化
+        viewModel.getBillType().observe(this, type -> {
+            boolean isExpense = type == BillType.EXPENSE;
+            updateTabSelection(isExpense);
+        });
+
         // 观察分类数据
         viewModel.getCategories().observe(this, categories -> {
             if (categories != null) {

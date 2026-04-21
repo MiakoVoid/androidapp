@@ -16,6 +16,8 @@ import com.example.greenfinance.common.util.BillDateGroupUtil;
 import com.example.greenfinance.common.util.IconUtils;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.BillHeader;
+import com.example.greenfinance.data.model.BillType;
+import com.example.greenfinance.data.model.Category;
 
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
@@ -56,56 +58,65 @@ public class BillAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         submitItems(newItems);
     }
 
+    private final java.util.concurrent.Executor diffExecutor = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+
     private void submitItems(List<Object> newItems) {
-        DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
-            @Override
-            public int getOldListSize() {
-                return items.size();
-            }
-
-            @Override
-            public int getNewListSize() {
-                return newItems.size();
-            }
-
-            @Override
-            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                Object oldItem = items.get(oldItemPosition);
-                Object newItem = newItems.get(newItemPosition);
-                if (oldItem instanceof Bill && newItem instanceof Bill) {
-                    return ((Bill) oldItem).getId().equals(((Bill) newItem).getId());
-                } else if (oldItem instanceof BillHeader && newItem instanceof BillHeader) {
-                    return Objects.equals(((BillHeader) oldItem).getDateText(), ((BillHeader) newItem).getDateText());
+        final List<Object> oldItems = new ArrayList<>(items);
+        diffExecutor.execute(() -> {
+            DiffUtil.DiffResult result = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                @Override
+                public int getOldListSize() {
+                    return oldItems.size();
                 }
-                return false;
-            }
 
-            @Override
-            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                Object oldItem = items.get(oldItemPosition);
-                Object newItem = newItems.get(newItemPosition);
-                if (oldItem instanceof Bill && newItem instanceof Bill) {
-                    Bill b1 = (Bill) oldItem;
-                    Bill b2 = (Bill) newItem;
-                    return Objects.equals(b1.getAmount(), b2.getAmount())
-                            && Objects.equals(b1.getMerchant(), b2.getMerchant())
-                            && Objects.equals(b1.getRemark(), b2.getRemark())
-                            && Objects.equals(b1.getType(), b2.getType())
-                            && Objects.equals(b1.getCategoryId(), b2.getCategoryId())
-                            && Objects.equals(b1.getBillTime(), b2.getBillTime());
-                } else if (oldItem instanceof BillHeader && newItem instanceof BillHeader) {
-                    BillHeader h1 = (BillHeader) oldItem;
-                    BillHeader h2 = (BillHeader) newItem;
-                    return Objects.equals(h1.getDateText(), h2.getDateText())
-                            && Objects.equals(h1.getIncome(), h2.getIncome())
-                            && Objects.equals(h1.getExpense(), h2.getExpense());
+                @Override
+                public int getNewListSize() {
+                    return newItems.size();
                 }
-                return false;
-            }
+
+                @Override
+                public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                    Object oldItem = oldItems.get(oldItemPosition);
+                    Object newItem = newItems.get(newItemPosition);
+                    if (oldItem instanceof Bill && newItem instanceof Bill) {
+                        return ((Bill) oldItem).getId().equals(((Bill) newItem).getId());
+                    } else if (oldItem instanceof BillHeader && newItem instanceof BillHeader) {
+                        return Objects.equals(((BillHeader) oldItem).getDateText(), ((BillHeader) newItem).getDateText());
+                    }
+                    return false;
+                }
+
+                @Override
+                public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                    Object oldItem = oldItems.get(oldItemPosition);
+                    Object newItem = newItems.get(newItemPosition);
+                    if (oldItem instanceof Bill && newItem instanceof Bill) {
+                        Bill b1 = (Bill) oldItem;
+                        Bill b2 = (Bill) newItem;
+                        return Objects.equals(b1.getAmount(), b2.getAmount())
+                                && Objects.equals(b1.getMerchant(), b2.getMerchant())
+                                && Objects.equals(b1.getRemark(), b2.getRemark())
+                                && Objects.equals(b1.getType(), b2.getType())
+                                && Objects.equals(b1.getCategoryId(), b2.getCategoryId())
+                                && Objects.equals(b1.getBillTime(), b2.getBillTime());
+                    } else if (oldItem instanceof BillHeader && newItem instanceof BillHeader) {
+                        BillHeader h1 = (BillHeader) oldItem;
+                        BillHeader h2 = (BillHeader) newItem;
+                        return Objects.equals(h1.getDateText(), h2.getDateText())
+                                && Objects.equals(h1.getIncome(), h2.getIncome())
+                                && Objects.equals(h1.getExpense(), h2.getExpense());
+                    }
+                    return false;
+                }
+            });
+            
+            mainHandler.post(() -> {
+                items.clear();
+                items.addAll(newItems);
+                result.dispatchUpdatesTo(this);
+            });
         });
-        items.clear();
-        items.addAll(newItems);
-        result.dispatchUpdatesTo(this);
     }
 
     public void appendBillsFlat(List<Bill> bills) {
@@ -232,7 +243,7 @@ public class BillAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         boolean showRemark = remark != null && !remark.isEmpty();
         String remarkText = showRemark ? remark : "";
 
-        boolean isExpense = bill.getType() == 2;
+        boolean isExpense = bill.getType() == BillType.EXPENSE;
         int amountColorRes = isExpense ? R.color.expense_color : R.color.income_color;
 
         BigDecimal amount = bill.getAmount() != null ? bill.getAmount() : BigDecimal.ZERO;

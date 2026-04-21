@@ -184,7 +184,7 @@ public class AvatarManager {
      * @return 头像目录的 File 对象
      */
     private File getAvatarDirectory(Context context) {
-        File dir = new File(context.getCacheDir(), AVATAR_DIR_NAME);
+        File dir = new File(context.getFilesDir(), AVATAR_DIR_NAME);
         if (!dir.exists()) {
             dir.mkdirs();
         }

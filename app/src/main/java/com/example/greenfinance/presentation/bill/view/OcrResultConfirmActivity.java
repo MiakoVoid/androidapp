@@ -1,14 +1,20 @@
 package com.example.greenfinance.presentation.bill.view;
 
+import android.app.AlertDialog;
 import android.app.DatePickerDialog;
 import android.app.TimePickerDialog;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.LayoutInflater;
+import android.widget.DatePicker;
 import android.widget.EditText;
+import android.widget.TimePicker;
 import android.widget.TextView;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
 import com.example.greenfinance.common.util.IconUtils;
 import android.widget.Toast;
 
@@ -18,11 +24,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.example.greenfinance.R;
 import com.example.greenfinance.common.event.DataRefreshBus;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
 import com.example.greenfinance.presentation.bill.view.CategoryPickerBottomSheet;
 import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.gson.Gson;
 
@@ -124,7 +132,10 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         if (toolbar != null) {
-            toolbar.setNavigationOnClickListener(v -> finish());
+            toolbar.setNavigationOnClickListener(v -> {
+                hideKeyboard();
+                finish();
+            });
         }
     }
 
@@ -166,7 +177,7 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
 
     private void addEmptyBill() {
         Bill bill = new Bill();
-        bill.setType(1);
+        bill.setType(BillType.EXPENSE);
         bill.setBillTime(calendar.getTime());
         bills = new ArrayList<>();
         bills.add(bill);
@@ -180,8 +191,8 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
         } else {
             currentBill.setBillTime(calendar.getTime());
         }
-        if (currentBill.getType() != 1 && currentBill.getType() != 2) {
-            currentBill.setType(1);
+        if (currentBill.getType() != BillType.EXPENSE && currentBill.getType() != BillType.INCOME) {
+            currentBill.setType(BillType.EXPENSE);
         }
         if (currentBill.getAmount() == null && currentBill.getOriginalAmount() != null) {
             currentBill.setAmount(currentBill.getOriginalAmount());
@@ -196,7 +207,10 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
             layoutCategoryPicker.setOnClickListener(v -> showCategoryPicker());
         }
         if (btnCancel != null) {
-            btnCancel.setOnClickListener(v -> finish());
+            btnCancel.setOnClickListener(v -> {
+                hideKeyboard();
+                finish();
+            });
         }
         if (btnConfirm != null) {
             btnConfirm.setOnClickListener(v -> submit());
@@ -204,11 +218,12 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     }
 
     private void renderBill() {
-        if (bills.isEmpty()) return;
+        if (bills.isEmpty() || currentIndex < 0 || currentIndex >= bills.size()) return;
         Bill currentBill = bills.get(currentIndex);
-        
+
         if (tvTitle != null) {
-            tvTitle.setText(String.format(Locale.getDefault(), "确认账单 (%d/%d)", currentIndex + 1, bills.size()));
+            String typeStr = (currentBill.getType() == BillType.INCOME) ? "收入" : "支出";
+            tvTitle.setText(String.format(Locale.getDefault(), "确认%s (%d/%d)", typeStr, currentIndex + 1, bills.size()));
         }
         
         if (tvTime != null) {
@@ -243,32 +258,70 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     }
 
     private void showDateTimePicker() {
-        DatePickerDialog dp = new DatePickerDialog(this, (view, year, month, dayOfMonth) -> {
-            calendar.set(Calendar.YEAR, year);
-            calendar.set(Calendar.MONTH, month);
-            calendar.set(Calendar.DAY_OF_MONTH, dayOfMonth);
-            TimePickerDialog tp = new TimePickerDialog(this, (v, hourOfDay, minute) -> {
-                calendar.set(Calendar.HOUR_OF_DAY, hourOfDay);
-                calendar.set(Calendar.MINUTE, minute);
-                calendar.set(Calendar.SECOND, 0);
-                if (!bills.isEmpty()) {
-                    bills.get(currentIndex).setBillTime(calendar.getTime());
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_datetime_picker, null);
+        AlertDialog dialog = new AlertDialog.Builder(this, R.style.GreenFinanceDialog)
+                .setView(view)
+                .create();
+
+        TabLayout tabLayout = view.findViewById(R.id.tab_layout);
+        DatePicker datePicker = view.findViewById(R.id.date_picker);
+        TimePicker timePicker = view.findViewById(R.id.time_picker);
+        MaterialButton btnCancel = view.findViewById(R.id.btn_cancel);
+        MaterialButton btnConfirm = view.findViewById(R.id.btn_confirm);
+
+        // 初始化选择器
+        datePicker.init(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH), null);
+        timePicker.setIs24HourView(true);
+        timePicker.setHour(calendar.get(Calendar.HOUR_OF_DAY));
+        timePicker.setMinute(calendar.get(Calendar.MINUTE));
+
+        // 标签切换逻辑
+        tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                if (tab.getPosition() == 0) {
+                    datePicker.setVisibility(View.VISIBLE);
+                    timePicker.setVisibility(View.GONE);
+                } else {
+                    datePicker.setVisibility(View.GONE);
+                    timePicker.setVisibility(View.VISIBLE);
                 }
-                if (tvTime != null) {
-                    tvTime.setText(dateTimeFormat.format(calendar.getTime()));
-                }
-            }, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), true);
-            tp.show();
-        }, calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH));
-        dp.show();
+            }
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {}
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {}
+        });
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        btnConfirm.setOnClickListener(v -> {
+            calendar.set(Calendar.YEAR, datePicker.getYear());
+            calendar.set(Calendar.MONTH, datePicker.getMonth());
+            calendar.set(Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
+            calendar.set(Calendar.HOUR_OF_DAY, timePicker.getHour());
+            calendar.set(Calendar.MINUTE, timePicker.getMinute());
+            calendar.set(Calendar.SECOND, 0);
+
+            if (!bills.isEmpty() && currentIndex >= 0 && currentIndex < bills.size()) {
+                bills.get(currentIndex).setBillTime(calendar.getTime());
+            }
+
+            if (tvTime != null) {
+                tvTime.setText(dateTimeFormat.format(calendar.getTime()));
+            }
+            dialog.dismiss();
+        });
+
+        dialog.show();
     }
 
     private void showCategoryPicker() {
-        if (bills.isEmpty()) return;
+        if (bills.isEmpty() || currentIndex < 0 || currentIndex >= bills.size()) return;
         Bill currentBill = bills.get(currentIndex);
         CategoryPickerBottomSheet sheet = CategoryPickerBottomSheet.newInstance(
-                currentBill.getType(),
-                currentBill.getCategoryId() != null ? currentBill.getCategoryId() : null,
+                currentBill.getType() != null ? currentBill.getType() : BillType.EXPENSE,
+                currentBill.getCategoryId(),
                 currentBill.getSubCategoryId()
         );
         sheet.setOnCategorySelectedListener((mainCategory, subCategory) -> {
@@ -335,22 +388,55 @@ public class OcrResultConfirmActivity extends AppCompatActivity {
     }
 
     private void saveAllBills() {
-        int[] successCount = {0};
         int total = bills.size();
+        int[] processedCount = {0};
+        int[] successCount = {0};
+        int[] failCount = {0};
         
         for (Bill b : bills) {
             billRepository.saveBill(b).observe(this, response -> {
-                if (response != null && response.isSuccess()) {
-                    successCount[0]++;
-                }
-                
-                // 检查是否全部处理完毕
-                if (successCount[0] > 0 && (successCount[0] == total || b == bills.get(total - 1))) {
-                    DataRefreshBus.notifyChanged();
-                    Toast.makeText(this, "保存成功，共计 " + successCount[0] + " 笔账单", Toast.LENGTH_SHORT).show();
-                    finish();
+                synchronized (this) {
+                    processedCount[0]++;
+                    if (response != null && response.isSuccess()) {
+                        successCount[0]++;
+                    } else {
+                        failCount[0]++;
+                        android.util.Log.e("OcrResultConfirm", "Failed to save bill: " + (response != null ? response.getMessage() : "unknown"));
+                    }
+                    
+                    // 检查是否全部处理完毕
+                    if (processedCount[0] == total) {
+                        if (btnConfirm != null) {
+                            btnConfirm.setEnabled(true);
+                        }
+                        
+                        DataRefreshBus.notifyChanged();
+                        
+                        // 根据结果展示不同提示
+                        if (failCount[0] == 0) {
+                            Toast.makeText(this, "保存成功，共计 " + successCount[0] + " 笔账单", Toast.LENGTH_SHORT).show();
+                        } else if (successCount[0] > 0) {
+                            Toast.makeText(this, "保存完成：成功 " + successCount[0] + " 笔，失败 " + failCount[0] + " 笔", Toast.LENGTH_LONG).show();
+                        } else {
+                            Toast.makeText(this, "保存失败，请重试", Toast.LENGTH_LONG).show();
+                            return; // 全部失败时不关闭页面
+                        }
+                        
+                        hideKeyboard();
+                        finish();
+                    }
                 }
             });
+        }
+    }
+
+    private void hideKeyboard() {
+        View view = this.getCurrentFocus();
+        if (view != null) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            }
         }
     }
 

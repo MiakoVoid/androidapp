@@ -6,6 +6,7 @@ import androidx.lifecycle.MediatorLiveData;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
+import com.example.greenfinance.data.remote.response.BillStatistics;
 import com.example.greenfinance.data.repository.BillRepository;
 import com.example.greenfinance.data.repository.SystemConfigRepository;
 import com.example.greenfinance.presentation.calendar.model.MonthlySummaryResult;
@@ -15,7 +16,6 @@ import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.HashSet;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Set;
 
 public class CalendarSummaryRepositoryImpl {
@@ -51,7 +51,7 @@ public class CalendarSummaryRepositoryImpl {
                 1, 1000, sdf.format(start.getTime()), sdf.format(end.getTime()), null, null, null);
         
         // Fetch statistics
-        LiveData<BaseResponse<Map<String, BigDecimal>>> statsSource = billRepository.getBillStatistics();
+        LiveData<BaseResponse<BillStatistics>> statsSource = billRepository.getBillStatistics();
         
         resultLiveData.addSource(billListSource, billListResponse -> {
             checkAndCombine(resultLiveData, billListSource, statsSource, daySdf);
@@ -66,11 +66,11 @@ public class CalendarSummaryRepositoryImpl {
 
     private void checkAndCombine(MediatorLiveData<MonthlySummaryResult> resultLiveData,
                                 LiveData<BaseResponse<BillListResponse>> billListSource,
-                                LiveData<BaseResponse<Map<String, BigDecimal>>> statsSource,
+                                LiveData<BaseResponse<BillStatistics>> statsSource,
                                 SimpleDateFormat daySdf) {
         
         BaseResponse<BillListResponse> billListResponse = billListSource.getValue();
-        BaseResponse<Map<String, BigDecimal>> statsResponse = statsSource.getValue();
+        BaseResponse<BillStatistics> statsResponse = statsSource.getValue();
         
         if (billListResponse != null && statsResponse != null) {
             resultLiveData.removeSource(billListSource);
@@ -79,9 +79,9 @@ public class CalendarSummaryRepositoryImpl {
             MonthlySummaryResult result = new MonthlySummaryResult();
             
             if (statsResponse.isSuccess() && statsResponse.getData() != null) {
-                Map<String, BigDecimal> data = statsResponse.getData();
-                BigDecimal income = pick(data, "monthIncome", "income", "totalIncome", "in", "incomeAmount");
-                BigDecimal expense = pick(data, "monthExpense", "expense", "totalExpense", "out", "expenseAmount");
+                BillStatistics data = statsResponse.getData();
+                BigDecimal income = data.getMonthIncome() != null ? data.getMonthIncome() : BigDecimal.ZERO;
+                BigDecimal expense = data.getMonthExpense() != null ? data.getMonthExpense() : BigDecimal.ZERO;
                 
                 result.setSuccess(true);
                 result.setIncome(income);
@@ -104,21 +104,5 @@ public class CalendarSummaryRepositoryImpl {
             
             resultLiveData.setValue(result);
         }
-    }
-
-    private static BigDecimal pick(Map<String, BigDecimal> map, String... keys) {
-        if (map == null || keys == null) {
-            return BigDecimal.ZERO;
-        }
-        for (String key : keys) {
-            if (key == null) {
-                continue;
-            }
-            BigDecimal value = map.get(key);
-            if (value != null) {
-                return value;
-            }
-        }
-        return BigDecimal.ZERO;
     }
 }

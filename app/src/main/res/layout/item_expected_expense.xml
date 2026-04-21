@@ -14,7 +14,7 @@
         style="@style/Widget.GreenFinance.BillItem.Card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp"
+        android:layout_marginBottom="4dp"
         app:cardBackgroundColor="@color/white"
         app:cardCornerRadius="12dp"
         app:cardElevation="2dp"
@@ -28,36 +28,40 @@
             android:orientation="horizontal"
             android:padding="10dp">
 
-            <!-- 分类图标区域 -->
-            <FrameLayout
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginEnd="10dp">
+       <LinearLayout
+           android:layout_width="wrap_content"
+           android:layout_height="wrap_content"
+           android:gravity="center"
+           android:orientation="vertical"
+           android:layout_marginEnd="10dp">
+           <!-- 分类图标区域 -->
+           <FrameLayout
+               android:layout_width="36dp"
+               android:layout_height="36dp"
+              >
+               <ImageView
+                   android:id="@+id/iv_category_icon"
+                   android:layout_width="match_parent"
+                   android:layout_height="match_parent"
+                   android:layout_gravity="center"
+                   android:background="@drawable/bg_category_icon"
+                   android:padding="8dp"
+                   android:src="@drawable/ic_category_food"
+                   app:tint="@color/primary_color"
+                   tools:ignore="ContentDescription" />
 
-                <ImageView
-                    android:id="@+id/iv_category_icon"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_category_icon"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_category_food"
-                    app:tint="@color/primary_color"
-                    tools:ignore="ContentDescription" />
-
-                <TextView
-                    android:id="@+id/tv_category"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="bottom|center_horizontal"
-                    android:ellipsize="end"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:text="餐饮"
-                    android:textColor="@color/text_primary"
-                    android:textSize="11sp"
-                    tools:text="餐饮11" />
-            </FrameLayout>
+           </FrameLayout>
+           <TextView
+               android:id="@+id/tv_category"
+               android:layout_width="wrap_content"
+               android:layout_height="wrap_content"
+               android:gravity="center"
+               android:maxLines="1"
+               android:text="餐饮"
+               android:textColor="@color/text_primary"
+               android:textSize="11sp"
+               tools:text="餐饮11" />
+       </LinearLayout>
 
             <!-- 主要信息区域 -->
             <LinearLayout
@@ -75,7 +79,7 @@
                     android:textColor="@color/text_primary"
                     android:textSize="18sp"
                     android:textStyle="bold"
-                    android:layout_marginBottom="4dp"
+                    android:layout_marginBottom="2dp"
                     android:minWidth="80dp"
                     android:text="¥0.00"
                     tools:text="¥128.00" />
@@ -138,7 +142,7 @@
                     style="@style/TextAppearance.GreenFinance.BillItem.Remark"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
+                    android:layout_marginTop="2dp"
                     android:text="备注"
                     android:textColor="@color/text_secondary"
                     android:textSize="11sp"
@@ -147,7 +151,7 @@
                     android:visibility="gone"
                     tools:text="11 月房租"
                     tools:visibility="visible" />
-            
+
             </LinearLayout>
 
             <!-- 操作按钮区域 -->

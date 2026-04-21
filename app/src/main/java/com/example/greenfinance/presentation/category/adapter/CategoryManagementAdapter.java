@@ -93,7 +93,7 @@ public class CategoryManagementAdapter extends RecyclerView.Adapter<CategoryMana
 
             // Sub-categories
             if (isExpanded && category.getSubCategories() != null) {
-                SubCategoryAdapter subAdapter = new SubCategoryAdapter(category.getSubCategories(), listener);
+                SubCategoryAdapter subAdapter = new SubCategoryAdapter(category.getSubCategories(), category.getCategoryIcon(), listener);
                 rvSubCategories.setLayoutManager(new LinearLayoutManager(itemView.getContext()));
                 rvSubCategories.setAdapter(subAdapter);
             }
@@ -102,10 +102,12 @@ public class CategoryManagementAdapter extends RecyclerView.Adapter<CategoryMana
 
     private static class SubCategoryAdapter extends RecyclerView.Adapter<SubCategoryAdapter.SubViewHolder> {
         private List<Category.SubCategory> subCategories;
+        private String parentIcon;
         private OnCategoryActionListener listener;
 
-        public SubCategoryAdapter(List<Category.SubCategory> subCategories, OnCategoryActionListener listener) {
+        public SubCategoryAdapter(List<Category.SubCategory> subCategories, String parentIcon, OnCategoryActionListener listener) {
             this.subCategories = subCategories;
+            this.parentIcon = parentIcon;
             this.listener = listener;
         }
 
@@ -123,7 +125,10 @@ public class CategoryManagementAdapter extends RecyclerView.Adapter<CategoryMana
         public void onBindViewHolder(@NonNull SubViewHolder holder, int position) {
             Category.SubCategory sub = subCategories.get(position);
             holder.tvName.setText(sub.getName());
-            IconUtils.loadIcon(holder.itemView.getContext(), holder.ivIcon, sub.getCategoryIcon());
+            
+            // 如果子分类没有图标，则尝试使用父分类的图标作为回退
+            IconUtils.loadIcon(holder.itemView.getContext(), holder.ivIcon, sub.getCategoryIcon(), 
+                    IconUtils.getDrawableResourceId(holder.itemView.getContext(), parentIcon));
             
             // Indent sub-items
             holder.itemView.setPadding(32, 0, 0, 0); 

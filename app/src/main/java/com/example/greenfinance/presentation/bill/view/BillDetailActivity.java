@@ -186,24 +186,36 @@ public class BillDetailActivity extends AppCompatActivity {
             }
             BigDecimal actual = original.subtract(refund);
 
-            etAmountOriginal.setText(formatMoney(original));
-            etAmountRefund.setText(formatMoney(refund));
-            tvAmountActual.setText("¥" + formatMoney(actual));
+            setTextIfChanged(etAmountOriginal, formatMoney(original));
+            setTextIfChanged(etAmountRefund, formatMoney(refund));
+            setTextIfChanged(tvAmountActual, "¥" + formatMoney(actual));
 
             if (ivCategoryIcon != null) {
                 IconUtils.loadIcon(this, ivCategoryIcon, bill.getCategoryIcon());
             }
-            tvCategoryValue.setText(bill.getFullCategoryName() != null ? bill.getFullCategoryName() : "-");
+            setTextIfChanged(tvCategoryValue, bill.getFullCategoryName() != null ? bill.getFullCategoryName() : "-");
 
             Date time = bill.getBillTime();
-            tvTimeValue.setText(time != null ? dateTimeFormat.format(time) : "-");
+            setTextIfChanged(tvTimeValue, time != null ? dateTimeFormat.format(time) : "-");
 
-            etMerchant.setText(bill.getMerchant() != null ? bill.getMerchant() : "");
-            etPaymentMethod.setText(bill.getPaymentMethod() != null ? bill.getPaymentMethod() : "");
-            etOrderNumber.setText(bill.getOrderNumber() != null ? bill.getOrderNumber() : "");
-            etRemark.setText(bill.getRemark() != null ? bill.getRemark() : "");
+            setTextIfChanged(etMerchant, bill.getMerchant() != null ? bill.getMerchant() : "");
+            setTextIfChanged(etPaymentMethod, bill.getPaymentMethod() != null ? bill.getPaymentMethod() : "");
+            setTextIfChanged(etOrderNumber, bill.getOrderNumber() != null ? bill.getOrderNumber() : "");
+            setTextIfChanged(etRemark, bill.getRemark() != null ? bill.getRemark() : "");
         } finally {
             binding = false;
+        }
+    }
+
+    private void setTextIfChanged(TextView view, String text) {
+        if (view == null || text == null) return;
+        String current = view.getText().toString();
+        if (!current.equals(text)) {
+            // 如果是 EditText 且正在编辑，则跳过更新以避免光标跳动
+            if (view instanceof EditText && view.hasFocus()) {
+                return;
+            }
+            view.setText(text);
         }
     }
 
@@ -266,7 +278,6 @@ public class BillDetailActivity extends AppCompatActivity {
         updated.setOrderNumber(etOrderNumber.getText() != null ? etOrderNumber.getText().toString().trim() : null);
         updated.setRemark(etRemark.getText() != null ? etRemark.getText().toString().trim() : null);
 
-        tvAmountActual.setText("¥" + formatMoney(actual));
         viewModel.update(updated);
     }
 

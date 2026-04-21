@@ -15,10 +15,16 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.example.greenfinance.common.util.SwipeGestureDetector;
+import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.databinding.FragmentCalendarBinding;
 import com.example.greenfinance.presentation.bill.adapter.BillAdapter;
 import com.example.greenfinance.presentation.calendar.adapter.CalendarAdapter;
+import com.example.greenfinance.presentation.bill.view.ManualBillingActivity;
+import com.example.greenfinance.presentation.calendar.view.CalendarSettingsBottomSheet;
 import com.example.greenfinance.presentation.calendar.viewmodel.CalendarViewModel;
+
+import com.google.android.material.appbar.AppBarLayout;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -172,6 +178,26 @@ public class CalendarFragment extends Fragment {
 
         binding.swipeRefresh.setColorSchemeResources(com.example.greenfinance.R.color.primary_color);
         binding.swipeRefresh.setOnRefreshListener(() -> viewModel.refresh());
+
+        // 添加账单按钮
+        binding.btnAddBillQuick.setOnClickListener(v -> {
+            android.content.Intent intent = new android.content.Intent(getContext(), ManualBillingActivity.class);
+            if (selectedDate != null) {
+                intent.putExtra("selected_date_millis", selectedDate.getTimeInMillis());
+            }
+            startActivity(intent);
+        });
+
+        // 更多/设置按钮
+        binding.btnMore.setOnClickListener(v -> {
+            CalendarSettingsBottomSheet bottomSheet = new CalendarSettingsBottomSheet();
+            bottomSheet.setOnSettingsChangedListener(() -> {
+                // 设置更改后刷新日历视图
+                updateMonthView();
+                viewModel.refresh();
+            });
+            bottomSheet.show(getChildFragmentManager(), "CalendarSettingsBottomSheet");
+        });
     }
 
     private void animateMonthChange(boolean isPrev) {
@@ -203,10 +229,12 @@ public class CalendarFragment extends Fragment {
                 billAdapter.setBills(new ArrayList<>());
                 binding.layoutEmptyState.setVisibility(View.VISIBLE);
                 binding.rvDailyBills.setVisibility(View.GONE);
+                setAppBarScrollable(false);
             } else {
                 billAdapter.setBills(bills);
                 binding.layoutEmptyState.setVisibility(View.GONE);
                 binding.rvDailyBills.setVisibility(View.VISIBLE);
+                setAppBarScrollable(true);
             }
             updateDailySummary();
         });
@@ -218,6 +246,27 @@ public class CalendarFragment extends Fragment {
         });
     }
 
+    private void setAppBarScrollable(boolean scrollable) {
+        if (binding == null) return;
+        
+        AppBarLayout.LayoutParams toolbarParams = (AppBarLayout.LayoutParams) binding.collapsingToolbarCalendar.getLayoutParams();
+        AppBarLayout.LayoutParams summaryParams = (AppBarLayout.LayoutParams) binding.cardDailySummary.getLayoutParams();
+        
+        if (scrollable) {
+            toolbarParams.setScrollFlags(AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL | AppBarLayout.LayoutParams.SCROLL_FLAG_EXIT_UNTIL_COLLAPSED);
+            summaryParams.setScrollFlags(AppBarLayout.LayoutParams.SCROLL_FLAG_SCROLL);
+            binding.cardDailySummary.setVisibility(View.VISIBLE);
+        } else {
+            toolbarParams.setScrollFlags(0);
+            summaryParams.setScrollFlags(0);
+            binding.cardDailySummary.setVisibility(View.GONE);
+            binding.appBarCalendar.setExpanded(true, true);
+        }
+        
+        binding.collapsingToolbarCalendar.setLayoutParams(toolbarParams);
+        binding.cardDailySummary.setLayoutParams(summaryParams);
+    }
+
     private void updateMonthView() {
         SimpleDateFormat sdf = new SimpleDateFormat("yyyy年M月", Locale.CHINA);
         binding.tvYearMonth.setText(sdf.format(currentMonth.getTime()));
@@ -226,13 +275,29 @@ public class CalendarFragment extends Fragment {
         Calendar cal = (Calendar) currentMonth.clone();
         cal.set(Calendar.DAY_OF_MONTH, 1);
         
+        int targetMonth = cal.get(Calendar.MONTH);
+        
         // 计算月初前面的补白日期
         int firstDayOfWeek = cal.get(Calendar.DAY_OF_WEEK); // 1 (Sun) to 7 (Sat)
         int paddingDays = firstDayOfWeek - 1;
         
+        // 动态计算需要的总天数（只补齐最后一行，不多余补白）
+        int daysInMonth = currentMonth.getActualMaximum(Calendar.DAY_OF_MONTH);
+        int totalItems = paddingDays + daysInMonth;
+        int remainingInRow = totalItems % 7;
+        if (remainingInRow > 0) {
+            totalItems += (7 - remainingInRow);
+        }
+        
         cal.add(Calendar.DAY_OF_MONTH, -paddingDays);
-        for (int i = 0; i < 42; i++) { // 固定 6 行 7 列
-            days.add((Calendar) cal.clone());
+        for (int i = 0; i < totalItems; i++) {
+            Calendar day = (Calendar) cal.clone();
+            // 优化：只展示选中月份的日期，非本月日期传 null
+            if (day.get(Calendar.MONTH) == targetMonth) {
+                days.add(day);
+            } else {
+                days.add(null);
+            }
             cal.add(Calendar.DAY_OF_MONTH, 1);
         }
         
@@ -249,7 +314,7 @@ public class CalendarFragment extends Fragment {
         double dailyIncome = 0;
         if (bills != null) {
             for (com.example.greenfinance.data.model.Bill bill : bills) {
-                if (bill.getType() == 1) dailyExpense += bill.getAmount().doubleValue();
+                if (bill.getType() == BillType.EXPENSE) dailyExpense += bill.getAmount().doubleValue();
                 else dailyIncome += bill.getAmount().doubleValue();
             }
         }

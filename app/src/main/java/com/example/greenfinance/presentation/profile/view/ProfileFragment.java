@@ -400,6 +400,9 @@ public class ProfileFragment extends Fragment {
      * 执行本地登出跳转
      */
     private void performLogout() {
+        // 清除本地存储的凭据
+        com.example.greenfinance.common.util.SecurePreferences.clearCredentials();
+        
         Intent intent = new Intent(requireContext(), LoginActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);

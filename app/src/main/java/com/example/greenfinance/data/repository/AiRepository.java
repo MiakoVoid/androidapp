@@ -3,13 +3,27 @@ package com.example.greenfinance.data.repository;
 import androidx.lifecycle.LiveData;
 
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.FinancialAdvice;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
 import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.remote.response.OcrResponseVo;
 
 import java.util.List;
 
 public interface AiRepository {
 
-    LiveData<BaseResponse<List<Bill>>> parseText(String text, String billTime, Boolean isExpected);
+    /**
+     * 文本智能记账
+     */
+    LiveData<BaseResponse<List<AnalyzedTransactionVo>>> parseText(String text, String billTime);
 
-    LiveData<BaseResponse<List<Bill>>> parseOcrLines(List<String> ocrLines);
+    /**
+     * OCR 账单解析
+     */
+    LiveData<BaseResponse<OcrResponseVo>> parseOcrLines(List<String> ocrLines);
+
+    /**
+     * 获取智能财务建议
+     */
+    LiveData<BaseResponse<FinancialAdvice>> getFinancialAdvice();
 }

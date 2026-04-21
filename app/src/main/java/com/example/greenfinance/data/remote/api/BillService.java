@@ -4,8 +4,9 @@ import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 
+import com.example.greenfinance.data.remote.response.BillStatistics;
+
 import java.math.BigDecimal;
-import java.util.Map;
 
 import retrofit2.Call;
 import retrofit2.http.Body;
@@ -96,5 +97,5 @@ public interface BillService {
     Call<BaseResponse<Void>> deleteBill(@Path("id") long id);
 
     @GET("bills/statistics")
-    Call<BaseResponse<Map<String, BigDecimal>>> getBillStatistics();
+    Call<BaseResponse<BillStatistics>> getBillStatistics();
 }

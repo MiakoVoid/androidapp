@@ -94,7 +94,8 @@ public class CalendarAdapter extends RecyclerView.Adapter<CalendarAdapter.DayVie
     public int getSelectedRowIndex() {
         if (selectedDate == null || days == null || days.isEmpty()) return 0;
         for (int i = 0; i < days.size(); i++) {
-            if (isSameDay(days.get(i), selectedDate)) {
+            Calendar day = days.get(i);
+            if (day != null && isSameDay(day, selectedDate)) {
                 return i / 7;
             }
         }

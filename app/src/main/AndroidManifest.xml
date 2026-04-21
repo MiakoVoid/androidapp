@@ -23,6 +23,7 @@
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
+        android:hardwareAccelerated="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -31,6 +32,15 @@
         android:usesCleartextTraffic="true"
         android:enableOnBackInvokedCallback="true"
         tools:targetApi="31">
+
+        <!-- 禁用 Google/Firebase 后台分析日志收集，减少网络异常报错 -->
+        <meta-data
+            android:name="firebase_analytics_collection_deactivated"
+            android:value="true" />
+        <meta-data
+            android:name="google_analytics_adid_collection_enabled"
+            android:value="false" />
+
         <activity
             android:name=".presentation.auth.view.LoginActivity"
             android:exported="true"
@@ -89,7 +99,13 @@
         <activity
             android:name=".presentation.bill.view.OcrResultConfirmActivity"
             android:exported="false"
-            android:theme="@style/Theme.GreenFinance.Dialog"
+            android:theme="@style/Theme.GreenFinance"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".presentation.bill.view.ExpectedExpenseConfirmActivity"
+            android:exported="false"
+            android:theme="@style/Theme.GreenFinance"
             android:windowSoftInputMode="adjustResize" />
 
         <activity

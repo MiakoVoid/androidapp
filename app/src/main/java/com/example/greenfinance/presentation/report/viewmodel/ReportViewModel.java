@@ -64,10 +64,9 @@ public class ReportViewModel extends BaseViewModel {
     public LiveData<List<DailyExpense>> getTrendData() { return trendData; }
     public LiveData<FinancialAdvice> getFinancialAdvice() { return financialAdvice; }
     public LiveData<List<ExpectedExpense>> getExpectedExpenses() { return expectedExpenses; }
-    public LiveData<Dimension> getCurrentDimension() { return currentDimension; }
+
     public LiveData<String> getSelectedDate() { return selectedDate; }
-    public LiveData<Integer> getSelectedYear() { return selectedYear; }
-    public LiveData<Integer> getSelectedMonth() { return selectedMonth; }
+
     public LiveData<Double> getTotalIncome() { return totalIncome; }
     public LiveData<Double> getTotalExpense() { return totalExpense; }
     public LiveData<Boolean> getAdviceLoading() { return _adviceLoading; }
@@ -178,13 +177,7 @@ public class ReportViewModel extends BaseViewModel {
         // 加载当前年月的本地缓存建议
         int year = selectedYear.getValue() != null ? selectedYear.getValue() : Calendar.getInstance().get(Calendar.YEAR);
         int month = selectedMonth.getValue() != null ? selectedMonth.getValue() : Calendar.getInstance().get(Calendar.MONTH) + 1;
-        observeOnce(reportRepository.getFinancialAdviceFromLocal(year, month), localAdvice -> {
-            if (localAdvice != null) {
-                financialAdvice.setValue(localAdvice);
-            } else {
-                financialAdvice.setValue(null);
-            }
-        });
+        observeOnce(reportRepository.getFinancialAdviceFromLocal(year, month), financialAdvice::setValue);
 
         observeOnce(reportRepository.getExpectedExpenses(), response -> {
             if (response != null && response.isSuccess()) {

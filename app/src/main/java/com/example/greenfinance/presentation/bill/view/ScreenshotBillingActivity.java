@@ -19,8 +19,11 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.example.greenfinance.R;
 import com.example.greenfinance.common.util.ImagePreprocessor;
+import com.example.greenfinance.common.util.OcrTextProcessor;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
+import com.example.greenfinance.data.remote.response.OcrResponseVo;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
 import com.google.android.gms.tasks.Task;
 import com.google.mlkit.vision.common.InputImage;
@@ -173,9 +176,15 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
             // 3. 将 OCR 识别出的原始行发送给后端 AI 进行语义解析
             aiRepository.parseOcrLines(lines).observe(this, response -> {
                 resetProcessButton();
-                if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
-                    List<Bill> bills = response.getData();
-                    openConfirmActivity(bills);
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    OcrResponseVo ocrData = response.getData();
+                    List<Bill> bills = ocrData.getBills();
+                    
+                    if (bills != null && !bills.isEmpty()) {
+                        openConfirmActivity(bills);
+                    } else {
+                        Toast.makeText(this, "未识别到账单信息", Toast.LENGTH_SHORT).show();
+                    }
                 } else {
                     String errorMsg = response != null && response.getMessage() != null ? 
                             response.getMessage() : "解析失败，请重试";
@@ -188,7 +197,7 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
             resetProcessButton();
         });
     }
-    
+
     private void resetProcessButton() {
         btnProcess.setEnabled(true);
         btnProcess.setText("开始智能识别");
@@ -225,30 +234,9 @@ public class ScreenshotBillingActivity extends AppCompatActivity {
     }
     
     private List<String> extractLines(Text visionText) {
-        List<String> out = new ArrayList<>();
-        if (visionText == null) {
-            return out;
-        }
-        for (Text.TextBlock block : visionText.getTextBlocks()) {
-            for (Text.Line line : block.getLines()) {
-                String t = line.getText();
-                if (t != null && !t.trim().isEmpty()) {
-                    out.add(t.trim());
-                }
-            }
-        }
-        if (out.isEmpty()) {
-            String text = visionText.getText();
-            if (text != null) {
-                String[] split = text.split("\\n");
-                for (String s : split) {
-                    if (s != null && !s.trim().isEmpty()) {
-                        out.add(s.trim());
-                    }
-                }
-            }
-        }
-        return out;
+        // 使用OcrTextProcessor处理OCR结果
+        OcrTextProcessor.OcrProcessedResult result = OcrTextProcessor.processOcrResult(visionText);
+        return result.getOrderedTextLines();
     }
 
     @Override

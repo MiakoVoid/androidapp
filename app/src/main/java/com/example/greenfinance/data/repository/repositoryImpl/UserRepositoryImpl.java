@@ -18,9 +18,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 
-import okhttp3.MediaType;
-import okhttp3.MultipartBody;
-import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -169,29 +166,5 @@ public class UserRepositoryImpl {
             }
         });
         return liveData;
-    }
-
-    public LiveData<BaseResponse<Object>> logout() {
-        MutableLiveData<BaseResponse<Object>> liveData = new MutableLiveData<>();
-        authService.logout().enqueue(new Callback<BaseResponse<Object>>() {
-            @Override
-            public void onResponse(Call<BaseResponse<Object>> call, Response<BaseResponse<Object>> response) {
-                if (response.isSuccessful()) {
-                    liveData.setValue(response.body());
-                } else {
-                    liveData.setValue(null);
-                }
-            }
-
-            @Override
-            public void onFailure(Call<BaseResponse<Object>> call, Throwable t) {
-                liveData.setValue(null);
-            }
-        });
-        return liveData;
-    }
-
-    public void uploadAvatar(Context context, Uri uri, Long userId, Callback<BaseResponse<String>> callback) {
-        // 头像上传逻辑（原有逻辑）
     }
 }

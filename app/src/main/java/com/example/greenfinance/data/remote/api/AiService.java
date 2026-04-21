@@ -1,8 +1,10 @@
 package com.example.greenfinance.data.remote.api;
 
+import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.model.FinancialAdvice;
-import com.example.greenfinance.data.model.OcrBillParseResult;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
 import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.remote.response.OcrResponseVo;
 
 import java.util.List;
 import java.util.Map;
@@ -17,11 +19,14 @@ public interface AiService {
     Call<BaseResponse<FinancialAdvice>> getFinancialAdvice();
 
     /**
-     * 文本记账（支持普通账单和预计支出）
+     * 文本智能记账
      */
     @POST("ai/text")
-    Call<BaseResponse<Object>> parseText(@Body Map<String, Object> params);
+    Call<BaseResponse<List<AnalyzedTransactionVo>>> parseText(@Body Map<String, Object> params);
 
+    /**
+     * OCR 账单解析
+     */
     @POST("ai/ocr")
-    Call<BaseResponse<OcrBillParseResult>> parseOcr(@Body List<String> ocrLines);
+    Call<BaseResponse<OcrResponseVo>> parseOcr(@Body List<String> ocrLines);
 }

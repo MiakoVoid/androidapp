@@ -1,7 +1,5 @@
 package com.example.greenfinance.presentation.category.adapter;
 
-import android.transition.AutoTransition;
-import android.transition.TransitionManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,7 +25,7 @@ public class CategoryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     
     private int currentSpanCount = 5;
 
-    private List<Object> displayList = new ArrayList<>();
+    private final List<Object> displayList = new ArrayList<>();
     private List<Category> originalCategories = new ArrayList<>();
     
     private Long expandedCategoryId = null;
@@ -98,13 +96,6 @@ public class CategoryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
         } else if (holder instanceof SubCategoryPanelViewHolder) {
             ((SubCategoryPanelViewHolder) holder).bind((SubCategoryPanel) displayList.get(position));
         }
-    }
-
-    public Object getItemAt(int position) {
-        if (position >= 0 && position < displayList.size()) {
-            return displayList.get(position);
-        }
-        return null;
     }
 
     @Override
@@ -270,22 +261,19 @@ public class CategoryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             ivCategoryIcon = itemView.findViewById(R.id.iv_category_icon);
             tvCategoryName = itemView.findViewById(R.id.tv_category_name);
             ivSubIndicator = itemView.findViewById(R.id.iv_sub_indicator);
-            // Hide internal scrollview from old layout if present
-            View scrollView = itemView.findViewById(R.id.sub_category_container_panel);
-            if (scrollView != null) scrollView.setVisibility(View.GONE);
         }
-
         public void bind(Category category) {
             tvCategoryName.setText(category.getName());
             IconUtils.loadIcon(itemView.getContext(), ivCategoryIcon, category.getCategoryIcon());
-
             // Highlight
             boolean isSelected = selectedMainCategory != null && selectedMainCategory.getId() == category.getId();
             // Highlight if selected OR if subcategory of this is selected
             if (isSelected) {
-                itemView.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), R.color.selected_category_background));
+                ivCategoryIcon.setBackgroundTintList(ContextCompat.getColorStateList(itemView.getContext(), R.color.selected_category_background));
+                tvCategoryName.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.selected_category_text));
             } else {
-                itemView.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), android.R.color.transparent));
+                ivCategoryIcon.setBackgroundTintList(ContextCompat.getColorStateList(itemView.getContext(), R.color.light_grey_green));
+                tvCategoryName.setTextColor(ContextCompat.getColor(itemView.getContext(), R.color.text_primary));
             }
 
             // Indicator
@@ -301,6 +289,11 @@ public class CategoryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
             }
 
             itemView.setOnClickListener(v -> {
+                // 点击动画
+                v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(100).withEndAction(() -> {
+                    v.animate().scaleX(1.0f).scaleY(1.0f).setDuration(100).start();
+                }).start();
+                
                 if (listener != null) {
                     listener.onMainCategoryClick(category);
                 }
@@ -309,45 +302,77 @@ public class CategoryAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolde
     }
 
     class SubCategoryPanelViewHolder extends RecyclerView.ViewHolder {
-        private ViewGroup container;
+        private RecyclerView rvSubCategories;
 
         public SubCategoryPanelViewHolder(@NonNull View itemView) {
             super(itemView);
-            container = itemView.findViewById(R.id.sub_category_container_panel);
-            // In Grid mode, no need for Flexbox basis percent
+            rvSubCategories = itemView.findViewById(R.id.rv_sub_categories);
         }
 
         public void bind(SubCategoryPanel panel) {
-            container.removeAllViews();
-            
-            // Add animation
-            AutoTransition transition = new AutoTransition();
-            transition.setDuration(200);
-            TransitionManager.beginDelayedTransition(container, transition);
+            rvSubCategories.setLayoutManager(new GridLayoutManager(itemView.getContext(), currentSpanCount));
+            rvSubCategories.setAdapter(new InnerSubCategoryAdapter(panel.category, listener, selectedSubCategory));
+        }
+    }
 
-            if (panel.category.getSubCategories() != null) {
-                for (Category.SubCategory sub : panel.category.getSubCategories()) {
-                    View subView = LayoutInflater.from(itemView.getContext())
-                            .inflate(R.layout.item_sub_category, container, false);
-                    
-                    ImageView icon = subView.findViewById(R.id.iv_category_icon);
-                    TextView name = subView.findViewById(R.id.tv_category_name);
-                    
-                    name.setText(sub.getName());
-                    IconUtils.loadIcon(itemView.getContext(), icon, sub.getCategoryIcon());
-                    
-                    if (selectedSubCategory != null && selectedSubCategory.getId() == sub.getId()) {
-                        subView.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), R.color.selected_category_background));
-                    } else {
-                        subView.setBackgroundColor(ContextCompat.getColor(itemView.getContext(), android.R.color.transparent));
-                    }
-                    
-                    subView.setOnClickListener(v -> {
-                        if (listener != null) listener.onSubCategoryClick(sub);
-                    });
-                    
-                    container.addView(subView);
-                }
+    private static class InnerSubCategoryAdapter extends RecyclerView.Adapter<InnerSubCategoryAdapter.ViewHolder> {
+        private final Category parentCategory;
+        private final List<Category.SubCategory> subCategories;
+        private final OnCategoryClickListener listener;
+        private final Category.SubCategory selectedSubCategory;
+
+        public InnerSubCategoryAdapter(Category parentCategory, OnCategoryClickListener listener, Category.SubCategory selectedSubCategory) {
+            this.parentCategory = parentCategory;
+            this.subCategories = parentCategory.getSubCategories() != null ? parentCategory.getSubCategories() : new ArrayList<>();
+            this.listener = listener;
+            this.selectedSubCategory = selectedSubCategory;
+        }
+
+        @NonNull
+        @Override
+        public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View view = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_sub_category, parent, false);
+            return new ViewHolder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+            Category.SubCategory sub = subCategories.get(position);
+            holder.tvName.setText(sub.getName());
+            
+            IconUtils.loadIcon(holder.itemView.getContext(), holder.ivIcon, sub.getCategoryIcon(), 
+                    IconUtils.getDrawableResourceId(holder.itemView.getContext(), parentCategory.getCategoryIcon()));
+            
+            boolean isSubSelected = selectedSubCategory != null && selectedSubCategory.getId() == sub.getId();
+            if (isSubSelected) {
+                holder.ivIcon.setBackgroundResource(R.drawable.bg_category_icon);
+                holder.ivIcon.setBackgroundTintList(ContextCompat.getColorStateList(holder.itemView.getContext(), R.color.selected_category_background));
+                holder.tvName.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.selected_category_text));
+                holder.tvName.setAlpha(1.0f);
+            } else {
+                holder.ivIcon.setBackground(null);
+                holder.tvName.setTextColor(ContextCompat.getColor(holder.itemView.getContext(), R.color.text_primary));
+                holder.tvName.setAlpha(0.7f);
+            }
+            
+            holder.itemView.setOnClickListener(v -> {
+                if (listener != null) listener.onSubCategoryClick(sub);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return subCategories.size();
+        }
+
+        static class ViewHolder extends RecyclerView.ViewHolder {
+            ImageView ivIcon;
+            TextView tvName;
+
+            public ViewHolder(@NonNull View itemView) {
+                super(itemView);
+                ivIcon = itemView.findViewById(R.id.iv_category_icon);
+                tvName = itemView.findViewById(R.id.tv_category_name);
             }
         }
     }

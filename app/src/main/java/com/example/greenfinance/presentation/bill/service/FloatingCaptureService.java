@@ -16,12 +16,12 @@ import android.media.ImageReader;
 import android.media.projection.MediaProjection;
 import android.media.projection.MediaProjectionManager;
 import android.os.Build;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
-import android.os.VibratorManager;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.os.VibrationEffect;
+import android.os.Vibrator;
+import android.os.VibratorManager;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.view.ContextThemeWrapper;
@@ -29,7 +29,6 @@ import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.ImageView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -42,14 +41,15 @@ import com.example.greenfinance.common.event.DataRefreshBus;
 import com.example.greenfinance.common.event.OcrResultBus;
 import com.example.greenfinance.common.util.ImagePreprocessor;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
+import com.example.greenfinance.data.remote.api.ApiClient;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
+import com.example.greenfinance.data.remote.response.OcrResponseVo;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
-import com.example.greenfinance.data.repository.repositoryImpl.ProfileRepositoryImpl;
 import com.example.greenfinance.presentation.bill.view.OcrLoadingActivity;
 import com.example.greenfinance.presentation.bill.view.OcrResultConfirmActivity;
-import com.example.greenfinance.data.remote.api.ApiClient;
 import com.google.android.gms.tasks.Task;
-import com.google.gson.Gson;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -86,6 +86,7 @@ public class FloatingCaptureService extends Service {
     private BillRepositoryImpl billRepository;
 
     private volatile boolean capturing = false;
+    private volatile boolean isProcessing = false; // 防止重复处理截图
 
     @Override
     public void onCreate() {
@@ -102,6 +103,18 @@ public class FloatingCaptureService extends Service {
 
         startInForeground();
         showFloatingButton();
+        checkAndShowFirstTimeTip();
+    }
+
+    private void checkAndShowFirstTimeTip() {
+        android.content.SharedPreferences sp = getSharedPreferences("floating_capture_prefs", MODE_PRIVATE);
+        boolean isFirstTime = sp.getBoolean("is_first_time", true);
+        if (isFirstTime) {
+            new Handler(getMainLooper()).postDelayed(() -> {
+                Toast.makeText(this, "提示：点击悬浮窗按钮记账，长按退出\n建议：确保账单页面清晰可见，包含金额和商户信息", Toast.LENGTH_LONG).show();
+                sp.edit().putBoolean("is_first_time", false).apply();
+            }, 500);
+        }
     }
 
     @Override
@@ -330,19 +343,41 @@ public class FloatingCaptureService extends Service {
         int height;
         int density;
 
+        // 使用屏幕物理尺寸而非窗口尺寸，确保分屏/多窗口模式下也能截取全屏
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            android.view.WindowMetrics windowMetrics = windowManager.getCurrentWindowMetrics();
-            android.graphics.Rect bounds = windowMetrics.getBounds();
-            width = bounds.width();
-            height = bounds.height();
-            density = getResources().getConfiguration().densityDpi;
+            // API 30+ 优先获取真实屏幕尺寸
+            DisplayManager displayManager = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
+            if (displayManager != null) {
+                android.view.Display defaultDisplay = displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY);
+                if (defaultDisplay != null) {
+                    android.graphics.Point size = new android.graphics.Point();
+                    defaultDisplay.getRealSize(size);
+                    width = size.x;
+                    height = size.y;
+                    density = getResources().getDisplayMetrics().densityDpi;
+                } else {
+                    // fallback 到窗口尺寸
+                    width = 1080;
+                    height = 1920;
+                    density = getResources().getDisplayMetrics().densityDpi;
+                }
+            } else {
+                // fallback 到默认尺寸
+                width = 1080;
+                height = 1920;
+                density = getResources().getDisplayMetrics().densityDpi;
+            }
         } else {
+            // API < 30 使用窗口尺寸
             DisplayMetrics metrics = new DisplayMetrics();
             windowManager.getDefaultDisplay().getRealMetrics(metrics);
             width = metrics.widthPixels;
             height = metrics.heightPixels;
             density = metrics.densityDpi;
         }
+        
+        // 验证并记录分辨率信息
+        android.util.Log.d("FloatingCapture", "VirtualDisplay resolution: " + width + "x" + height + " @ " + density + "dpi");
 
         if (imageReader != null) {
             try {
@@ -418,9 +453,9 @@ public class FloatingCaptureService extends Service {
                 if (capturing) {
                     capturing = false;
                     showFloatingButtonIfHidden();
-                    OcrResultBus.postError("截图超时，请重试");
+                    OcrResultBus.postError("截图超时，请重试\n建议：确保屏幕内容稳定，避免动画和滚动");
                 }
-            }, 5000); // 截图超时增加到 5s
+            }, 8000); // 截图超时增加到 8s，提供更充足的时间
         }, 50);
     }
 
@@ -542,6 +577,13 @@ public class FloatingCaptureService extends Service {
     }
 
     private void handleCapturedBitmap(Bitmap bitmap) {
+        // 防止重复处理
+        if (isProcessing) {
+            android.util.Log.w("FloatingCapture", "Already processing, ignoring duplicate capture");
+            return;
+        }
+        isProcessing = true;
+        
         // 截图成功后，确保恢复悬浮球显示，并隐藏浮动加载
         showFloatingButtonIfHidden();
         
@@ -552,8 +594,14 @@ public class FloatingCaptureService extends Service {
         
         Bitmap processed = ImagePreprocessor.preprocessForOcr(bitmap);
         if (processed == null) {
-            OcrResultBus.postError("图片处理失败，请重试");
-            return;
+            // 图片处理失败，尝试使用原始图片
+            android.util.Log.w("FloatingCapture", "Image preprocessing failed, using original bitmap");
+            processed = bitmap;
+            if (processed == null) {
+                OcrResultBus.postError("图片处理失败，请重试");
+                isProcessing = false;
+                return;
+            }
         }
 
         InputImage image = InputImage.fromBitmap(processed, 0);
@@ -567,43 +615,52 @@ public class FloatingCaptureService extends Service {
             }
             if (lines.isEmpty()) {
                 OcrResultBus.postError("未识别到文字，请确保屏幕内容清晰");
+                isProcessing = false;
                 return;
             }
             
             // 打印识别到的文字，方便调试
             android.util.Log.d("FloatingCapture", "OCR Lines: " + lines);
             
-            aiRepository.parseOcrLines(lines).observeForever(response -> {
-                if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
-                    List<Bill> bills = response.getData();
+            observeOnce(aiRepository.parseOcrLines(lines), response -> {
+                isProcessing = false;
+                if (response != null && response.isSuccess() && response.getData() != null) {
+                    OcrResponseVo ocrData = (OcrResponseVo) response.getData();
+                    List<Bill> bills = ocrData.getBills();
                     
-                    // 打印解析后的账单 JSON，方便调试
-                    String billsJson = ApiClient.getGson().toJson(bills);
-                    android.util.Log.d("FloatingCapture", "Parsed Bills JSON: " + billsJson);
-                    
-                    for (Bill bill : bills) {
-                        normalizeBill(bill);
+                    if (bills != null && !bills.isEmpty()) {
+                        // 打印解析后的账单 JSON，方便调试
+                        String billsJson = ApiClient.getGson().toJson(bills);
+                        android.util.Log.d("FloatingCapture", "Parsed Bills JSON: " + billsJson);
+                        
+                        for (Bill b : bills) {
+                            normalizeBill(b);
+                        }
+                        
+                        // 将结果推送到总线，Loading 界面会自动跳转
+                        OcrResultBus.postResult(bills);
+                    } else {
+                        OcrResultBus.postError("未识别到账单信息，请尝试调整截图区域");
                     }
-                    
-                    // 将结果推送到总线，Loading 界面会自动跳转
-                    OcrResultBus.postResult(bills);
                 } else {
-                    String msg = (response != null && response.getMessage() != null) ? response.getMessage() : "识别失败，请重试";
+                    String msg = (response != null && response.getMessage() != null) ? response.getMessage() : "识别失败，请检查网络后重试";
                     OcrResultBus.postError(msg);
                 }
             });
         }).addOnFailureListener(e -> {
-            OcrResultBus.postError("OCR 识别出错");
+            isProcessing = false;
+            android.util.Log.e("FloatingCapture", "OCR processing failed", e);
+            OcrResultBus.postError("OCR 识别出错，请重试\n可能原因：图片质量不佳、文字不清晰");
         });
     }
 
     private void submitBill(Bill bill) {
         observeOnce(billRepository.saveBill(bill), resp -> {
             if (resp != null && resp.isSuccess()) {
+                showToast("记账成功: " + bill.getAmount());
                 DataRefreshBus.notifyChanged();
-                showToast("已自动记账");
             } else {
-                showToast("提交失败，请重试");
+                showToast("保存失败: " + (resp != null ? resp.getMessage() : "未知错误"));
             }
         });
     }
@@ -639,8 +696,8 @@ public class FloatingCaptureService extends Service {
         if (bill.getAmount() == null && bill.getOriginalAmount() != null) {
             bill.setAmount(bill.getOriginalAmount());
         }
-        if (bill.getType() != 1 && bill.getType() != 2) {
-            bill.setType(1);
+        if (bill.getType() != BillType.EXPENSE && bill.getType() != BillType.INCOME) {
+            bill.setType(BillType.EXPENSE);
         }
         if (bill.getBillTime() == null) {
             bill.setBillTime(new java.util.Date());
@@ -676,21 +733,48 @@ public class FloatingCaptureService extends Service {
     }
 
     private Bitmap imageToBitmap(Image image) {
-        Image.Plane[] planes = image.getPlanes();
-        if (planes == null || planes.length == 0) {
+        try {
+            Image.Plane[] planes = image.getPlanes();
+            if (planes == null || planes.length == 0) {
+                android.util.Log.e("FloatingCapture", "Image planes are null or empty");
+                return null;
+            }
+            
+            ByteBuffer buffer = planes[0].getBuffer();
+            int pixelStride = planes[0].getPixelStride();
+            int rowStride = planes[0].getRowStride();
+            int imageWidth = image.getWidth();
+            int imageHeight = image.getHeight();
+            
+            // 防止除零异常和无效数据
+            if (pixelStride <= 0 || rowStride <= 0 || imageWidth <= 0 || imageHeight <= 0) {
+                android.util.Log.e("FloatingCapture", "Invalid image dimensions: " + imageWidth + "x" + imageHeight + ", pixelStride: " + pixelStride + ", rowStride: " + rowStride);
+                return null;
+            }
+            
+            int rowPadding = rowStride - pixelStride * imageWidth;
+            
+            // 验证缓冲区大小是否足够
+            int expectedBufferSize = (imageHeight * rowStride);
+            if (buffer.remaining() < expectedBufferSize) {
+                android.util.Log.e("FloatingCapture", "Buffer size mismatch: expected " + expectedBufferSize + ", got " + buffer.remaining());
+                return null;
+            }
+            
+            Bitmap bitmap = Bitmap.createBitmap(
+                    imageWidth + rowPadding / pixelStride,
+                    imageHeight,
+                    Bitmap.Config.ARGB_8888
+            );
+            bitmap.copyPixelsFromBuffer(buffer);
+            return Bitmap.createBitmap(bitmap, 0, 0, imageWidth, imageHeight);
+        } catch (OutOfMemoryError e) {
+            android.util.Log.e("FloatingCapture", "OutOfMemoryError during image conversion", e);
+            return null;
+        } catch (Exception e) {
+            android.util.Log.e("FloatingCapture", "Error converting image to bitmap", e);
             return null;
         }
-        ByteBuffer buffer = planes[0].getBuffer();
-        int pixelStride = planes[0].getPixelStride();
-        int rowStride = planes[0].getRowStride();
-        int rowPadding = rowStride - pixelStride * image.getWidth();
-        Bitmap bitmap = Bitmap.createBitmap(
-                image.getWidth() + rowPadding / pixelStride,
-                image.getHeight(),
-                Bitmap.Config.ARGB_8888
-        );
-        bitmap.copyPixelsFromBuffer(buffer);
-        return Bitmap.createBitmap(bitmap, 0, 0, image.getWidth(), image.getHeight());
     }
 
     private void showToast(String msg) {
@@ -715,11 +799,20 @@ public class FloatingCaptureService extends Service {
             }
             mediaProjection = null;
         }
+        // 释放 TextRecognizer 资源
+        try {
+            textRecognizer.close();
+        } catch (Exception ignored) {
+        }
+        textRecognizer = null;
+        
         if (workerThread != null) {
             workerThread.quitSafely();
             workerThread = null;
         }
         workerHandler = null;
+        aiRepository = null;
+        billRepository = null;
     }
 
     @Nullable

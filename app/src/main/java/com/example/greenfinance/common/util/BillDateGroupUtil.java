@@ -3,6 +3,7 @@ package com.example.greenfinance.common.util;
 import android.util.Log;
 
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.BillHeader;
 
 import java.text.SimpleDateFormat;
@@ -95,10 +96,10 @@ public class BillDateGroupUtil {
                         
                 for (Bill bill : entry.getValue()) {
                     if (bill.getAmount() != null) {
-                        if (bill.getType() == 1) { // 收入
-                            totalIncome = totalIncome.add(bill.getAmount());
-                        } else if (bill.getType() == 2) { // 支出
+                        if (bill.getType() == BillType.EXPENSE) { // 支出
                             totalExpense = totalExpense.add(bill.getAmount());
+                        } else if (bill.getType() == BillType.INCOME) { // 收入
+                            totalIncome = totalIncome.add(bill.getAmount());
                         }
                     }
                 }

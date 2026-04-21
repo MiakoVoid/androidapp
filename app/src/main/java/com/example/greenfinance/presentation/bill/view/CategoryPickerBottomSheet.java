@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.greenfinance.R;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.Category;
 import com.example.greenfinance.data.repository.repositoryImpl.CategoryRepositoryImpl;
 import com.example.greenfinance.common.util.CategorySelectionLogic;
@@ -35,14 +36,14 @@ public class CategoryPickerBottomSheet extends BottomSheetDialogFragment impleme
     private List<Category> categories = new ArrayList<>();
     private final CategorySelectionLogic selectionLogic = new CategorySelectionLogic();
 
-    private int type;
+    private BillType type;
     private Long selectedCategoryId;
     private Long selectedSubCategoryId;
 
-    public static CategoryPickerBottomSheet newInstance(int type, @Nullable Long selectedCategoryId, @Nullable Long selectedSubCategoryId) {
+    public static CategoryPickerBottomSheet newInstance(BillType type, @Nullable Long selectedCategoryId, @Nullable Long selectedSubCategoryId) {
         CategoryPickerBottomSheet sheet = new CategoryPickerBottomSheet();
         Bundle args = new Bundle();
-        args.putInt(ARG_TYPE, type);
+        args.putInt(ARG_TYPE, type.getValue());
         if (selectedCategoryId != null) {
             args.putLong(ARG_SELECTED_CATEGORY_ID, selectedCategoryId);
         }
@@ -74,7 +75,8 @@ public class CategoryPickerBottomSheet extends BottomSheetDialogFragment impleme
         }
         
         Bundle args = getArguments();
-        type = args != null ? args.getInt(ARG_TYPE, 1) : 1;
+        int typeValue = args != null ? args.getInt(ARG_TYPE, 1) : 1;
+        type = BillType.fromInt(typeValue);
         selectedCategoryId = args != null && args.containsKey(ARG_SELECTED_CATEGORY_ID) ? args.getLong(ARG_SELECTED_CATEGORY_ID) : null;
         selectedSubCategoryId = args != null && args.containsKey(ARG_SELECTED_SUB_CATEGORY_ID) ? args.getLong(ARG_SELECTED_SUB_CATEGORY_ID) : null;
 
@@ -85,7 +87,7 @@ public class CategoryPickerBottomSheet extends BottomSheetDialogFragment impleme
         recyclerView.setLayoutManager(new GridLayoutManager(requireContext(), 6));
         recyclerView.setAdapter(adapter);
 
-        categoryRepository.getCategories(type).observe(getViewLifecycleOwner(), response -> {
+        categoryRepository.getCategories(type.getValue()).observe(getViewLifecycleOwner(), response -> {
             if (response != null && response.isSuccess() && response.getData() != null) {
                 categories = response.getData();
                 adapter.setCategories(categories);

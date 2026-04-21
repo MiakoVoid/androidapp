@@ -59,6 +59,13 @@
         <item name="colorSurfaceInverse">@color/surface_color</item>
         <item name="colorOnSurfaceInverse">@color/text_primary</item>
         <item name="colorOutlineVariant">@color/border_color</item>
+
+        <!-- Global cursor color -->
+        <item name="colorControlActivated">@color/primary_color</item>
+        <item name="android:textCursorDrawable">@null</item>
+
+        <!-- Global Button style -->
+        <item name="materialButtonStyle">@style/Widget.GreenFinance.Button.White</item>
     </style>
 
     <style name="Theme.GreenFinance.Dialog" parent="Theme.Material3.DayNight.Dialog">
@@ -82,6 +89,10 @@
         <item name="colorOutline">@color/border_color</item>
         <item name="colorSecondaryContainer">@color/light_grey_green</item>
         <item name="colorOnSecondaryContainer">@color/text_primary</item>
+
+        <!-- Global cursor color -->
+        <item name="colorControlActivated">@color/primary_color</item>
+        <item name="android:textCursorDrawable">@null</item>
     </style>
 
     <style name="Widget.GreenFinance.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
@@ -92,10 +103,9 @@
 
     <style name="Widget.GreenFinance.Button.White" parent="Widget.Material3.Button.TonalButton">
         <item name="backgroundTint">@color/white</item>
-        <item name="android:textColor">@color/text_primary</item>
-        <item name="iconTint">@color/text_primary</item>
+        <item name="android:textColor">#3A4A40</item> <!-- Always dark green/grey for readability on white -->
+        <item name="iconTint">#3A4A40</item>
         <item name="strokeColor">@color/border_color</item>
-        <item name="backgroundColor">@color/background_color</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
@@ -107,5 +117,12 @@
     <style name="FloatingActionButtonRounded" parent="">
         <item name="cornerFamily">rounded</item>
         <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="HelpDialogTheme" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">true</item>
     </style>
 </resources>

@@ -125,8 +125,12 @@ public class ExpectedExpenseAddViewModel extends AndroidViewModel {
         
         expense.setAmount(new BigDecimal(amountDisplay.getValue()));
         expense.setCategoryId(selectedCategory.getValue().getId());
+        expense.setCategoryName(selectedCategory.getValue().getName());
+        expense.setCategoryIcon(selectedCategory.getValue().getCategoryIcon());
         if (selectedSubCategory.getValue() != null) {
             expense.setSubCategoryId(selectedSubCategory.getValue().getId());
+            expense.setCategoryName(selectedSubCategory.getValue().getName());
+            expense.setCategoryIcon(selectedSubCategory.getValue().getCategoryIcon());
         } else {
             expense.setSubCategoryId(null);
         }

@@ -99,6 +99,7 @@ public class Category implements Parcelable {
             dest.writeLong(categoryId);
             dest.writeString(name);
             dest.writeString(categoryIcon);
+            dest.writeString(keywords);
             dest.writeInt(sortOrder);
         }
     }

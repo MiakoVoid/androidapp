@@ -30,30 +30,26 @@ public class AvatarLoader {
         String localPath = SecurePreferences.getAvatarLocalPath();
         String avatarUri = SecurePreferences.getAvatarUri();
         
+        Object loadSource = null;
         if (localPath != null && !localPath.isEmpty()) {
             File avatarFile = new File(localPath);
             if (avatarFile.exists() && avatarFile.isFile()) {
-                // 从本地文件加载
-                Bitmap bitmap = BitmapFactory.decodeFile(localPath);
-                if (bitmap != null) {
-                    imageView.setImageBitmap(bitmap);
-                    return;
-                }
+                loadSource = avatarFile;
             }
         }
         
-        if (avatarUri != null && !avatarUri.isEmpty()) {
-            // 使用 Glide 加载远程头像
-            com.bumptech.glide.Glide.with(context)
-                    .load(avatarUri)
-                    .placeholder(com.example.greenfinance.R.drawable.default_avatar)
-                    .error(com.example.greenfinance.R.drawable.default_avatar)
-                    .circleCrop()
-                    .into(imageView);
-        } else {
-            // 没有头像，使用默认头像
-            imageView.setImageResource(com.example.greenfinance.R.drawable.default_avatar);
+        if (loadSource == null && avatarUri != null && !avatarUri.isEmpty()) {
+            loadSource = avatarUri;
         }
+
+        // 使用 Glide 统一加载，Glide 会自动处理线程切换、本地/内存缓存
+        com.bumptech.glide.Glide.with(context)
+                .load(loadSource != null ? loadSource : com.example.greenfinance.R.drawable.default_avatar)
+                .placeholder(com.example.greenfinance.R.drawable.default_avatar)
+                .error(com.example.greenfinance.R.drawable.default_avatar)
+                .circleCrop()
+                .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.ALL) // 启用全缓存提高加载速度
+                .into(imageView);
     }
     
     /**
@@ -68,19 +64,20 @@ public class AvatarLoader {
         AvatarManager avatarManager = new AvatarManager();
         String cachedPath = avatarManager.getCachedAvatarPath(context, userId);
         
+        Object loadSource = null;
         if (cachedPath != null && !cachedPath.isEmpty()) {
             File avatarFile = new File(cachedPath);
             if (avatarFile.exists() && avatarFile.isFile()) {
-                Bitmap bitmap = BitmapFactory.decodeFile(cachedPath);
-                if (bitmap != null) {
-                    imageView.setImageBitmap(bitmap);
-                    return;
-                }
+                loadSource = avatarFile;
             }
         }
         
-        // 如果找不到缓存，使用默认头像
-        imageView.setImageResource(com.example.greenfinance.R.drawable.default_avatar);
+        com.bumptech.glide.Glide.with(context)
+                .load(loadSource != null ? loadSource : com.example.greenfinance.R.drawable.default_avatar)
+                .placeholder(com.example.greenfinance.R.drawable.default_avatar)
+                .error(com.example.greenfinance.R.drawable.default_avatar)
+                .circleCrop()
+                .into(imageView);
     }
     
     /**

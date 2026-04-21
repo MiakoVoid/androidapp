@@ -1,14 +1,11 @@
 package com.example.greenfinance.presentation.report.view;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.TypedArray;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.util.Log;
@@ -18,6 +15,7 @@ import android.view.View;
 import android.view.animation.AnticipateOvershootInterpolator;
 import android.view.animation.DecelerateInterpolator;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.example.greenfinance.R;
@@ -41,8 +39,6 @@ public class ModernRingChart extends View {
     
     private Paint centerTextPaint;
     private Paint centerValuePaint;
-    private Paint labelPaint;
-    private Paint leaderLinePaint;
 
     private float animationProgress = 0f;
     private final RectF chartRect = new RectF();
@@ -59,7 +55,6 @@ public class ModernRingChart extends View {
 
     // 自定义属性
     private float attrRingThickness = 0;
-    private float attrHoleRadius = 0;
     private float attrCenterTextSize = 0;
     private float attrCenterValueSize = 0;
     private float attrLabelSize = 0;
@@ -85,7 +80,7 @@ public class ModernRingChart extends View {
         if (attrs != null) {
             TypedArray a = getContext().obtainStyledAttributes(attrs, R.styleable.ModernRingChart);
             attrRingThickness = a.getDimension(R.styleable.ModernRingChart_ringThickness, dp2px(24));
-            attrHoleRadius = a.getDimension(R.styleable.ModernRingChart_holeRadius, 0);
+            float attrHoleRadius = a.getDimension(R.styleable.ModernRingChart_holeRadius, 0);
             attrCenterTextSize = a.getDimension(R.styleable.ModernRingChart_centerTextSize, sp2px(12));
             attrCenterValueSize = a.getDimension(R.styleable.ModernRingChart_centerValueSize, sp2px(18));
             attrLabelSize = a.getDimension(R.styleable.ModernRingChart_labelSize, sp2px(12));
@@ -118,11 +113,11 @@ public class ModernRingChart extends View {
         centerValuePaint.setFakeBoldText(true);
         centerValuePaint.setTextAlign(Paint.Align.CENTER);
 
-        labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint labelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         labelPaint.setColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant));
         labelPaint.setTextSize(attrLabelSize > 0 ? attrLabelSize : sp2px(12));
 
-        leaderLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint leaderLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         leaderLinePaint.setStyle(Paint.Style.STROKE);
         leaderLinePaint.setStrokeWidth(dp2px(1));
         leaderLinePaint.setColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutline));
@@ -161,7 +156,6 @@ public class ModernRingChart extends View {
         if (totalAmount <= 0) return;
 
         float remainingAngle = 360f;
-        int smallSectorsCount = 0;
 
         // 第一遍：识别极小扇区并分配最小角度
         float[] angles = new float[n];
@@ -170,7 +164,6 @@ public class ModernRingChart extends View {
             if (rawAngle < attrMinSectorAngle) {
                 angles[i] = attrMinSectorAngle;
                 remainingAngle -= attrMinSectorAngle;
-                smallSectorsCount++;
             } else {
                 angles[i] = -1; // 标记待后续按比例分配
             }
@@ -265,7 +258,7 @@ public class ModernRingChart extends View {
     }
 
     @Override
-    protected void onDraw(Canvas canvas) {
+    protected void onDraw(@NonNull Canvas canvas) {
         super.onDraw(canvas);
         if (dataList.isEmpty() || sectorAngles.isEmpty()) return;
 
@@ -305,10 +298,6 @@ public class ModernRingChart extends View {
 
         float valueY = startY + valueHeight + dp2px(2);
         canvas.drawText(centerValue, centerX, valueY, centerValuePaint);
-    }
-
-    private void drawLeaderLineAndLabel(Canvas canvas, float midAngle, int index) {
-        // 逻辑已移除，由外部图例列表替代
     }
 
     @Override

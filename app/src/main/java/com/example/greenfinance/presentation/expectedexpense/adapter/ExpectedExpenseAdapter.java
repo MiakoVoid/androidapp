@@ -85,7 +85,7 @@ public class ExpectedExpenseAdapter extends RecyclerView.Adapter<ExpectedExpense
             binding.tvAmount.setText(BillAdapter.formatMoneyWithSymbol(item.getAmount()));
             // 日期格式化: 仅展示 月-日
             if (item.getDueDate() != null) {
-                java.text.SimpleDateFormat sdf = new java.text.SimpleDateFormat("MM-dd", java.util.Locale.getDefault());
+                SimpleDateFormat sdf = new SimpleDateFormat("MM-dd", Locale.getDefault());
                 binding.tvTime.setText(sdf.format(item.getDueDate()));
             } else {
                 binding.tvTime.setText("");

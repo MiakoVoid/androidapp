@@ -33,7 +33,7 @@ public class FabGestureHandler implements View.OnTouchListener {
         SwipeGestureDetector.OnSwipeListener swipeListener = new SwipeGestureDetector.OnSwipeListener() {
             @Override
             public void onSwipeLeft() {
-                // 左滑进入截图记账（根据新规范）
+                // 左滑进入手动记账（根据新规范）
                 Log.d(TAG, "Swipe left detected");
                 if (context instanceof MainActivity) {
                     ((MainActivity) context).onFabSwipeLeft();
@@ -42,7 +42,7 @@ public class FabGestureHandler implements View.OnTouchListener {
 
             @Override
             public void onSwipeRight() {
-                // 右滑进入手动记账（根据新规范）
+                // 右滑进入文字记账（根据新规范）
                 Log.d(TAG, "Swipe right detected");
                 if (context instanceof MainActivity) {
                     ((MainActivity) context).onFabSwipeRight();
@@ -51,7 +51,7 @@ public class FabGestureHandler implements View.OnTouchListener {
             
             @Override
             public void onSwipeUp() {
-                // 上滑进入文字记账（根据新规范）
+                // 上滑进入截图记账（根据新规范）
                 Log.d(TAG, "Swipe up detected");
                 if (context instanceof MainActivity) {
                     ((MainActivity) context).onFabSwipeUp();

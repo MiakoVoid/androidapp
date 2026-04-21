@@ -10,12 +10,14 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.greenfinance.data.model.Budget;
 import com.example.greenfinance.data.repository.repositoryImpl.BudgetRepositoryImpl;
 
+import com.example.greenfinance.presentation.common.BaseViewModel;
+
 import java.math.BigDecimal;
 
 /**
  * 预算管理 ViewModel
  */
-public class BudgetManagementViewModel extends AndroidViewModel {
+public class BudgetManagementViewModel extends BaseViewModel {
 
     private final BudgetRepositoryImpl budgetRepository;
 
@@ -26,6 +28,11 @@ public class BudgetManagementViewModel extends AndroidViewModel {
     public BudgetManagementViewModel(@NonNull Application application) {
         super(application);
         budgetRepository = BudgetRepositoryImpl.getInstance();
+    }
+
+    @Override
+    public void refresh() {
+        loadCurrentMonthBudget();
     }
 
     /**
@@ -75,23 +82,6 @@ public class BudgetManagementViewModel extends AndroidViewModel {
                 message.setValue(msg);
             }
         });
-    }
-
-    /**
-     * 一次性观察 LiveData
-     */
-    private <T> void observeOnce(LiveData<T> liveData, androidx.lifecycle.Observer<T> observer) {
-        if (liveData == null || observer == null) {
-            return;
-        }
-        androidx.lifecycle.Observer<T> wrapper = new androidx.lifecycle.Observer<T>() {
-            @Override
-            public void onChanged(T t) {
-                liveData.removeObserver(this);
-                observer.onChanged(t);
-            }
-        };
-        liveData.observeForever(wrapper);
     }
 
     // Getters

@@ -6,8 +6,9 @@ import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.response.BaseResponse;
 import com.example.greenfinance.data.remote.response.BillListResponse;
 
+import com.example.greenfinance.data.remote.response.BillStatistics;
+
 import java.math.BigDecimal;
-import java.util.Map;
 
 public interface BillRepository {
     /**
@@ -62,7 +63,7 @@ public interface BillRepository {
      * 获取账单统计数据
      * @return 统计数据LiveData
      */
-    LiveData<BaseResponse<Map<String, BigDecimal>>> getBillStatistics();
+    LiveData<BaseResponse<BillStatistics>> getBillStatistics();
 
     /**
      * 模糊查询账单

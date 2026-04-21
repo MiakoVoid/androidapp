@@ -22,7 +22,8 @@ public class Bill {
     private BigDecimal amount;
     private BigDecimal originalAmount;
     private BigDecimal refundAmount;
-    private int type; // 1-支出，2-收入
+    @androidx.annotation.NonNull
+    private BillType type; // 使用枚举：EXPENSE-支出，INCOME-收入
     private Long categoryId;
     private Long subCategoryId;
     private String categoryName;

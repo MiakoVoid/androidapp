@@ -56,7 +56,8 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             if (!mode) {
                 selectedIds.clear();
             }
-            notifyDataSetChanged();
+            // 使用精确的范围更新代替 notifyDataSetChanged
+            notifyItemRangeChanged(0, getItemCount());
         }
     }
 
@@ -70,7 +71,18 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         } else {
             selectedIds.add(billId);
         }
-        notifyDataSetChanged();
+        // 仅刷新账单项，避免刷新 header 和 empty state
+        // 从位置 1 开始遍历所有账单项进行刷新
+        for (int i = 1; i < items.size(); i++) {
+            Object item = items.get(i);
+            if (item instanceof Bill) {
+                Bill bill = (Bill) item;
+                if (bill.getId() == billId) {
+                    notifyItemChanged(i);
+                    break;
+                }
+            }
+        }
     }
 
     public List<Long> getSelectedIds() {
@@ -78,37 +90,48 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     }
 
     public void setHeaderData(HeaderData headerData) {
-        HeaderData oldHeader = this.headerData;
+        List<Object> oldItems = new ArrayList<>(items);
         this.headerData = headerData;
         
-        List<Object> oldItems = new ArrayList<>(items);
-        if (items.isEmpty()) {
-            items.add(headerData != null ? headerData : createDefaultHeaderData());
+        List<Object> newItemsList = new ArrayList<>(oldItems);
+        if (newItemsList.isEmpty()) {
+            newItemsList.add(headerData != null ? headerData : createDefaultHeaderData());
         } else {
-            items.set(0, headerData != null ? headerData : createDefaultHeaderData());
+            newItemsList.set(0, headerData != null ? headerData : createDefaultHeaderData());
         }
-        dispatchDiff(oldItems, items);
+        dispatchDiff(oldItems, newItemsList);
     }
 
     public void setHasBills(boolean hasBills) {
         if (this.hasBills == hasBills) return;
+        List<Object> oldItems = new ArrayList<>(items);
         this.hasBills = hasBills;
         
-        List<Object> oldItems = new ArrayList<>(items);
-        updateItemsList();
-        dispatchDiff(oldItems, items);
+        // 由于 updateItemsList 逻辑比较复杂且直接操作 items，这里我们手动构建 newItemsList
+        List<Object> newItemsList = new ArrayList<>();
+        newItemsList.add(headerData != null ? headerData : createDefaultHeaderData());
+        
+        if (!hasBills) {
+            newItemsList.add(new EmptyStateData("暂无账单", "请开始记账"));
+        } else {
+            // 如果 hasBills 为 true，但目前列表里除了 header 只有 empty state，
+            // 那么在没有新数据进来前，我们先保持现状或清空非 header 部分
+            // 实际开发中通常由 setBills/setItems 来填充真实数据
+        }
+        
+        dispatchDiff(oldItems, newItemsList);
     }
 
     public void setItems(List<Object> groupedItems) {
         List<Object> oldItems = new ArrayList<>(items);
-        items.clear();
-        items.add(headerData != null ? headerData : createDefaultHeaderData());
+        List<Object> newItemsList = new ArrayList<>();
+        newItemsList.add(headerData != null ? headerData : createDefaultHeaderData());
         if (groupedItems.isEmpty()) {
-            items.add(new EmptyStateData("暂无账单", "请开始记账"));
+            newItemsList.add(new EmptyStateData("暂无账单", "请开始记账"));
         } else {
-            items.addAll(groupedItems);
+            newItemsList.addAll(groupedItems);
         }
-        dispatchDiff(oldItems, items);
+        dispatchDiff(oldItems, newItemsList);
     }
 
     public void setBills(List<Bill> bills) {
@@ -116,20 +139,20 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // 使用工具类对账单进行分组
         List<Object> groupedItems = BillDateGroupUtil.groupBillsByDate(bills);
         
-        items.clear();
-        items.add(headerData != null ? headerData : createDefaultHeaderData());
+        List<Object> newItemsList = new ArrayList<>();
+        newItemsList.add(headerData != null ? headerData : createDefaultHeaderData());
         if (groupedItems.isEmpty() && (bills == null || bills.isEmpty())) {
             // 如果没有账单数据，添加空状态视图
-            items.add(new EmptyStateData("暂无账单", "请开始记账"));
+            newItemsList.add(new EmptyStateData("暂无账单", "请开始记账"));
         } else {
-            items.addAll(groupedItems);
+            newItemsList.addAll(groupedItems);
         }
-        dispatchDiff(oldItems, items);
+        dispatchDiff(oldItems, newItemsList);
     }
 
     private HeaderData createDefaultHeaderData() {
         return new HeaderData("¥0.00", "¥0.00", "¥0.00", 0, 
-                R.color.budget_sufficient, "请先设置预算");
+                R.color.budget_sufficient, "", "请先设置预算", false);
     }
 
     private void updateItemsList() {
@@ -150,47 +173,82 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         }
     }
 
+    private final android.os.Handler mainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private volatile boolean isDispatching = false; // 防止并发执行Diff计算
+    private final Object diffLock = new Object();
+
     private void dispatchDiff(List<Object> oldItems, List<Object> newItems) {
-        DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
-            @Override
-            public int getOldListSize() {
-                return oldItems.size();
+        synchronized (diffLock) {
+            if (isDispatching) {
+                // 如果已经有Diff计算在执行，直接更新数据并通知，避免并发问题
+                mainHandler.post(() -> {
+                    items.clear();
+                    items.addAll(newItems);
+                    notifyDataSetChanged(); // 使用全局通知避免数据不一致
+                });
+                return;
             }
+            isDispatching = true;
+        }
+        
+        mainHandler.post(() -> {
+            try {
+                // 在主线程中同步执行 DiffUtil 计算，避免并发问题
+                DiffUtil.DiffResult diffResult = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+                    @Override
+                    public int getOldListSize() {
+                        return oldItems.size();
+                    }
 
-            @Override
-            public int getNewListSize() {
-                return newItems.size();
-            }
+                    @Override
+                    public int getNewListSize() {
+                        return newItems.size();
+                    }
 
-            @Override
-            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
-                Object oldItem = oldItems.get(oldItemPosition);
-                Object newItem = newItems.get(newItemPosition);
+                    @Override
+                    public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                        Object oldItem = oldItems.get(oldItemPosition);
+                        Object newItem = newItems.get(newItemPosition);
+                        
+                        if (oldItem.getClass() != newItem.getClass()) return false;
+                        
+                        if (oldItem instanceof Bill) {
+                            return ((Bill) oldItem).getId().equals(((Bill) newItem).getId());
+                        } else if (oldItem instanceof BillHeader) {
+                            return ((BillHeader) oldItem).getDateText().equals(((BillHeader) newItem).getDateText());
+                        } else if (oldItem instanceof HeaderData || oldItem instanceof EmptyStateData) {
+                            return true;
+                        }
+                        return false;
+                    }
+
+                    @Override
+                    public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                        Object oldItem = oldItems.get(oldItemPosition);
+                        Object newItem = newItems.get(newItemPosition);
+                        return oldItem.equals(newItem);
+                    }
+                });
                 
-                if (oldItem.getClass() != newItem.getClass()) return false;
-                
-                if (oldItem instanceof Bill) {
-                    return ((Bill) oldItem).getId().equals(((Bill) newItem).getId());
-                } else if (oldItem instanceof BillHeader) {
-                    return ((BillHeader) oldItem).getDateText().equals(((BillHeader) newItem).getDateText());
-                } else if (oldItem instanceof HeaderData || oldItem instanceof EmptyStateData) {
-                    return true; // 头部和空状态只有一个
+                // 先更新 items 数据，再应用 DiffUtil 的更新通知
+                items.clear();
+                items.addAll(newItems);
+                diffResult.dispatchUpdatesTo(this);
+            } finally {
+                synchronized (diffLock) {
+                    isDispatching = false;
                 }
-                return false;
-            }
-
-            @Override
-            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
-                Object oldItem = oldItems.get(oldItemPosition);
-                Object newItem = newItems.get(newItemPosition);
-                return oldItem.equals(newItem);
             }
         });
-        diffResult.dispatchUpdatesTo(this);
     }
 
     @Override
     public int getItemViewType(int position) {
+        // 增加边界检查，防止越界访问
+        if (position < 0 || position >= items.size()) {
+            return TYPE_EMPTY;
+        }
+        
         if (position == 0) {
             return TYPE_HEADER;
         } else {
@@ -229,31 +287,44 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        // 增加边界检查，防止越界访问
+        if (position < 0 || position >= items.size()) {
+            return;
+        }
+        
         Object item = items.get(position);
         
         if (holder instanceof HeaderViewHolder) {
-            ((HeaderViewHolder) holder).bind((HeaderData) item);
+            if (item instanceof HeaderData) {
+                ((HeaderViewHolder) holder).bind((HeaderData) item);
+            }
         } else if (holder instanceof BillAdapter.HeaderViewHolder) {
-            ((BillAdapter.HeaderViewHolder) holder).bind((BillHeader) item);
+            if (item instanceof BillHeader) {
+                ((BillAdapter.HeaderViewHolder) holder).bind((BillHeader) item);
+            }
         } else if (holder instanceof EmptyStateViewHolder) {
-            ((EmptyStateViewHolder) holder).bind((EmptyStateData) item);
+            if (item instanceof EmptyStateData) {
+                ((EmptyStateViewHolder) holder).bind((EmptyStateData) item);
+            }
         } else if (holder instanceof BillAdapter.BillViewHolder) {
-            Bill bill = (Bill) item;
-            ((BillAdapter.BillViewHolder) holder).bind(
-                    bill,
-                    bill1 -> {
-                        if (billClickListener != null) {
-                            billClickListener.onBillClick(bill1);
-                        }
-                    },
-                    bill1 -> {
-                        if (billClickListener != null) {
-                            billClickListener.onBillLongClick(bill1);
-                        }
-                    },
-                    isSelectionMode,
-                    selectedIds.contains(bill.getId())
-            );
+            if (item instanceof Bill) {
+                Bill bill = (Bill) item;
+                ((BillAdapter.BillViewHolder) holder).bind(
+                        bill,
+                        bill1 -> {
+                            if (billClickListener != null) {
+                                billClickListener.onBillClick(bill1);
+                            }
+                        },
+                        bill1 -> {
+                            if (billClickListener != null) {
+                                billClickListener.onBillLongClick(bill1);
+                            }
+                        },
+                        isSelectionMode,
+                        selectedIds.contains(bill.getId())
+                );
+            }
         }
     }
 
@@ -270,18 +341,19 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         private String monthIncome;
         private int budgetProgress;
         private int budgetProgressColor;
-        private String budgetUsageText;
+        private String budgetUsageText; // 本月使用/总额
+        private String dailyBudgetText; // 每日预算/本日剩余
         private boolean hasBudget; // 是否设置了预算
 
-        public HeaderData(String todayExpense, String monthExpense, String monthIncome,
-                          int budgetProgress, int budgetProgressColor, String budgetUsageText) {
+        public HeaderData(String todayExpense, String monthExpense, String monthIncome, int budgetProgress, int budgetProgressColor, String budgetUsageText, String dailyBudgetText, boolean hasBudget) {
             this.todayExpense = todayExpense;
             this.monthExpense = monthExpense;
             this.monthIncome = monthIncome;
             this.budgetProgress = budgetProgress;
             this.budgetProgressColor = budgetProgressColor;
             this.budgetUsageText = budgetUsageText;
-            this.hasBudget = !"请先设置预算".equals(budgetUsageText);
+            this.dailyBudgetText = dailyBudgetText;
+            this.hasBudget = hasBudget;
         }
 
         @Override
@@ -295,12 +367,13 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
                     java.util.Objects.equals(todayExpense, that.todayExpense) &&
                     java.util.Objects.equals(monthExpense, that.monthExpense) &&
                     java.util.Objects.equals(monthIncome, that.monthIncome) &&
-                    java.util.Objects.equals(budgetUsageText, that.budgetUsageText);
+                    java.util.Objects.equals(budgetUsageText, that.budgetUsageText) &&
+                    java.util.Objects.equals(dailyBudgetText, that.dailyBudgetText);
         }
 
         @Override
         public int hashCode() {
-            return java.util.Objects.hash(todayExpense, monthExpense, monthIncome, budgetProgress, budgetProgressColor, budgetUsageText, hasBudget);
+            return java.util.Objects.hash(todayExpense, monthExpense, monthIncome, budgetProgress, budgetProgressColor, budgetUsageText, dailyBudgetText, hasBudget);
         }
     }
 
@@ -314,6 +387,20 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             this.title = title;
             this.message = message;
         }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (o == null || getClass() != o.getClass()) return false;
+            EmptyStateData that = (EmptyStateData) o;
+            return java.util.Objects.equals(title, that.title) &&
+                    java.util.Objects.equals(message, that.message);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(title, message);
+        }
     }
 
     class HeaderViewHolder extends RecyclerView.ViewHolder {
@@ -325,6 +412,7 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
         // 预算视图
         private LinearProgressIndicator budgetProgress;
         private TextView tvBudgetUsage;
+        private TextView tvDailyBudget;
         private MaterialButton btnManageBudget;
 
         public HeaderViewHolder(@NonNull View itemView) {
@@ -338,6 +426,7 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
             // 初始化预算视图
             budgetProgress = itemView.findViewById(R.id.budget_progress);
             tvBudgetUsage = itemView.findViewById(R.id.tv_budget_usage);
+            tvDailyBudget = itemView.findViewById(R.id.tv_daily_budget);
             btnManageBudget = itemView.findViewById(R.id.btn_manage_budget);
             
             // 设置按钮点击监听器
@@ -350,22 +439,45 @@ public class HomeAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
 
         public void bind(HeaderData data) {
             if (data != null) {
-                // 绑定财务概览数据
-                tvTodayExpense.setText(data.getTodayExpense() != null ? data.getTodayExpense() : "¥0.00");
-                tvMonthExpense.setText(data.getMonthExpense() != null ? data.getMonthExpense() : "¥0.00");
-                tvMonthIncome.setText(data.getMonthIncome() != null ? data.getMonthIncome() : "¥0.00");
+                // 绑定财务概览数据 - 使用 setTextIfChanged 逻辑减少重绘
+                setTextIfChanged(tvTodayExpense, data.getTodayExpense() != null ? data.getTodayExpense() : "¥0.00");
+                setTextIfChanged(tvMonthExpense, data.getMonthExpense() != null ? data.getMonthExpense() : "¥0.00");
+                setTextIfChanged(tvMonthIncome, data.getMonthIncome() != null ? data.getMonthIncome() : "¥0.00");
                 
-                // 绑定预算数据
-                budgetProgress.setProgress(data.getBudgetProgress());
-                // 注意：在实际应用中，您可能需要根据预算状态选择不同的颜色
-                budgetProgress.setIndicatorColor(data.getBudgetProgressColor());
+                // 绑定预算数据 - 仅在变化时更新进度，避免无效动画
+                int newProgress = data.getBudgetProgress();
+                // 进度条最大值为100
+                int displayProgress = Math.min(newProgress, 100);
+                if (budgetProgress.getProgress() != displayProgress) {
+                    budgetProgress.setProgress(displayProgress);
+                }
+                
+                int newColor = data.getBudgetProgressColor();
+                // 只有颜色资源变化时才更新，防止频繁设置
+                if (budgetProgress.getIndicatorColor() == null || budgetProgress.getIndicatorColor()[0] != itemView.getContext().getColor(newColor)) {
+                    budgetProgress.setIndicatorColor(itemView.getContext().getColor(newColor));
+                }
                 
                 // 根据是否有预算显示不同的文本
                 if (data.isHasBudget()) {
-                    tvBudgetUsage.setText(data.getBudgetUsageText() != null ? data.getBudgetUsageText() : "¥0.00/¥0.00");
+                    setTextIfChanged(tvDailyBudget, data.getDailyBudgetText() != null ? data.getDailyBudgetText() : "今日预算：¥0.00");
+                    setTextIfChanged(tvBudgetUsage, data.getBudgetUsageText() != null ? data.getBudgetUsageText() : "¥0.00 / ¥0.00");
+                    tvDailyBudget.setVisibility(View.VISIBLE);
+                    tvBudgetUsage.setVisibility(View.VISIBLE);
+                    budgetProgress.setVisibility(View.VISIBLE);
                 } else {
-                    tvBudgetUsage.setText("请先设置预算");
+                    setTextIfChanged(tvDailyBudget, "请先设置预算以管理财务");
+                    tvBudgetUsage.setVisibility(View.GONE);
+                    budgetProgress.setVisibility(View.GONE);
+                    tvDailyBudget.setVisibility(View.VISIBLE);
                 }
+            }
+        }
+
+        private void setTextIfChanged(TextView view, String text) {
+            if (view == null || text == null) return;
+            if (!view.getText().toString().equals(text)) {
+                view.setText(text);
             }
         }
     }

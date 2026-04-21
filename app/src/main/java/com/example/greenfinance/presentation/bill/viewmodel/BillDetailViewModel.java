@@ -54,7 +54,7 @@ public class BillDetailViewModel extends AndroidViewModel {
         observeOnce(billRepository.updateBill(updatedBill), response -> {
             if (response != null && response.isSuccess()) {
                 bill.setValue(updatedBill);
-                message.setValue("保存成功");
+                // 自动保存不显示成功提示，避免 UI 刷新过于频繁
             } else {
                 String msg = response != null ? response.getMessage() : "保存失败";
                 message.setValue(msg);

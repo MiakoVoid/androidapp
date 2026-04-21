@@ -6,11 +6,13 @@ import androidx.lifecycle.MutableLiveData;
 import com.example.greenfinance.data.local.AppDatabase;
 import com.example.greenfinance.data.local.dao.FinancialAdviceDao;
 import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.CategoryExpense;
 import com.example.greenfinance.data.model.DailyExpense;
 import com.example.greenfinance.data.model.FinancialAdvice;
 import com.example.greenfinance.data.model.ExpectedExpense;
-import com.example.greenfinance.data.remote.api.AiService;
+import com.example.greenfinance.data.repository.AiRepository;
+import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
 import com.example.greenfinance.data.remote.api.ApiClient;
 import com.example.greenfinance.data.remote.api.BillService;
 import com.example.greenfinance.data.remote.api.ReportService;
@@ -38,7 +40,7 @@ public class ReportRepositoryImpl implements ReportRepository {
     private static ReportRepositoryImpl instance;
     private final BillService billService;
     private final ReportService reportService;
-    private final AiService aiService;
+    private final AiRepository aiRepository;
     private final FinancialAdviceDao adviceDao;
     private final Executor executor = Executors.newSingleThreadExecutor();
     private final SimpleDateFormat dayFormat = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
@@ -47,7 +49,7 @@ public class ReportRepositoryImpl implements ReportRepository {
         try {
             billService = ApiClient.getBillService();
             reportService = ApiClient.getReportService();
-            aiService = ApiClient.getAiService();
+            aiRepository = AiRepositoryImpl.getInstance();
             adviceDao = AppDatabase.getInstance(context).financialAdviceDao();
             Log.d(TAG, "ReportRepositoryImpl initialized successfully");
         } catch (Exception e) {
@@ -117,7 +119,7 @@ public class ReportRepositoryImpl implements ReportRepository {
     @Override
     public LiveData<BaseResponse<FinancialAdvice>> getFinancialAdvice() {
         MutableLiveData<BaseResponse<FinancialAdvice>> liveData = new MutableLiveData<>();
-        if (reportService == null && aiService == null) {
+        if (reportService == null && aiRepository == null) {
             liveData.setValue(errorAdvice("建议服务未初始化"));
             return liveData;
         }
@@ -129,7 +131,6 @@ public class ReportRepositoryImpl implements ReportRepository {
                         FinancialAdvice advice = response.body().getData();
                         if (advice != null) {
                             android.util.Log.d("ReportRepository", "getFinancialAdvice: aiAdvice=" + advice.getAiAdvice());
-                            android.util.Log.d("ReportRepository", "getFinancialAdvice: localAdvice=" + advice.getLocalAdvice());
                         }
                         liveData.setValue(response.body());
                     } else {
@@ -149,28 +150,15 @@ public class ReportRepositoryImpl implements ReportRepository {
     }
 
     private void fetchAdviceFromAi(MutableLiveData<BaseResponse<FinancialAdvice>> liveData) {
-        if (aiService == null) {
+        if (aiRepository == null) {
             liveData.setValue(errorAdvice("获取建议失败"));
             return;
         }
-        aiService.getFinancialAdvice().enqueue(new Callback<BaseResponse<FinancialAdvice>>() {
-            @Override
-            public void onResponse(Call<BaseResponse<FinancialAdvice>> call, Response<BaseResponse<FinancialAdvice>> response) {
-                if (response.isSuccessful() && response.body() != null) {
-                    FinancialAdvice advice = response.body().getData();
-                    if (advice != null) {
-                        android.util.Log.d("ReportRepository", "fetchAdviceFromAi: aiAdvice=" + advice.getAiAdvice());
-                        android.util.Log.d("ReportRepository", "fetchAdviceFromAi: localAdvice=" + advice.getLocalAdvice());
-                    }
-                    liveData.setValue(response.body());
-                } else {
-                    liveData.setValue(errorAdvice("获取建议失败"));
-                }
-            }
-
-            @Override
-            public void onFailure(Call<BaseResponse<FinancialAdvice>> call, Throwable t) {
-                liveData.setValue(errorAdvice("网络请求失败"));
+        aiRepository.getFinancialAdvice().observeForever(response -> {
+            if (response != null && response.isSuccess()) {
+                liveData.setValue(response);
+            } else {
+                liveData.setValue(errorAdvice("获取建议失败"));
             }
         });
     }
@@ -305,10 +293,10 @@ public class ReportRepositoryImpl implements ReportRepository {
                 }
                 double amt = b.getAmount() != null ? b.getAmount().doubleValue() : 0.0;
                 String day = dayFormat.format(b.getBillTime());
-                if (b.getType() == 2) { // 收入
+                if (b.getType() == BillType.INCOME) { // 收入
                     Double old = incomeByDay.get(day);
                     incomeByDay.put(day, (old != null ? old : 0.0) + amt);
-                } else { // 支出
+                } else if (b.getType() == BillType.EXPENSE) { // 支出
                     Double old = expenseByDay.get(day);
                     expenseByDay.put(day, (old != null ? old : 0.0) + amt);
                 }

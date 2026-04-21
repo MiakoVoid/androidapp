@@ -16,9 +16,6 @@ import com.example.greenfinance.data.remote.response.BaseResponse;
 import java.io.File;
 import java.util.Map;
 
-import okhttp3.MediaType;
-import okhttp3.MultipartBody;
-import okhttp3.RequestBody;
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
@@ -59,12 +56,12 @@ public class AvatarRepository {
             return liveData;
         }
 
-        // 3. 调用更新接口，传递本地文件
-        RequestBody userIdBody = RequestBody.create(String.valueOf(userId), MediaType.parse("text/plain"));
-        RequestBody requestFile = RequestBody.create(avatarFile, MediaType.parse("image/jpeg"));
-        MultipartBody.Part bodyPart = MultipartBody.Part.createFormData("file", avatarFile.getName(), requestFile);
+        // 3. 调用更新接口，传递本地文件路径给后端
+        User user = new User();
+        user.setId(userId);
+        user.setAvatarPath(avatarFile.getAbsolutePath());
 
-        userService.uploadAvatar(userIdBody, bodyPart).enqueue(new Callback<BaseResponse<User>>() {
+        userService.updateProfile(user).enqueue(new Callback<BaseResponse<User>>() {
             @Override
             public void onResponse(Call<BaseResponse<User>> call, Response<BaseResponse<User>> response) {
                 if (!response.isSuccessful() || response.body() == null) {
@@ -88,12 +85,12 @@ public class AvatarRepository {
                 User updatedUser = body.getData();
                 String remoteUrl = buildAvatarUrl(updatedUser != null ? updatedUser.getAvatarPath() : null);
                 
+                // 将本地绝对路径保存
                 SecurePreferences.saveAvatarLocalPath(avatarFile.getAbsolutePath());
                 if (updatedUser != null && updatedUser.getAvatarPath() != null) {
                     SecurePreferences.saveAvatarRemotePath(updatedUser.getAvatarPath());
                 }
                 SecurePreferences.saveAvatarUri(remoteUrl);
-                String remotePath = updatedUser != null ? updatedUser.getAvatarPath() : null;
                 
                 AvatarUpdateResult result = new AvatarUpdateResult();
                 result.localAbsolutePath = avatarFile.getAbsolutePath();

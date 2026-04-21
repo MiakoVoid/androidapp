@@ -19,7 +19,6 @@
             android:background="@drawable/bg_category_icon"
             android:padding="8dp"
             android:src="@drawable/ic_category_food"
-            app:tint="@color/black"
             android:scaleType="centerInside" />
 
         <!-- 子分类指示器 -->

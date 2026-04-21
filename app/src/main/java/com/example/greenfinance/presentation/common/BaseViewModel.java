@@ -19,9 +19,14 @@ public abstract class BaseViewModel extends AndroidViewModel {
     protected final MutableLiveData<String> _error = new MutableLiveData<>(null);
     public final LiveData<String> error = _error;
 
+    private final Handler refreshHandler = new Handler(Looper.getMainLooper());
+    private final Runnable refreshRunnable = this::refresh;
+
     private final Observer<Long> refreshObserver = signal -> {
         if (signal != null && signal > 0) {
-            new Handler(Looper.getMainLooper()).post(this::refresh);
+            // Debounce refresh signals: cancel any pending refresh and schedule a new one in 100ms
+            refreshHandler.removeCallbacks(refreshRunnable);
+            refreshHandler.postDelayed(refreshRunnable, 100);
         }
     };
 
@@ -61,6 +66,7 @@ public abstract class BaseViewModel extends AndroidViewModel {
     @Override
     protected void onCleared() {
         super.onCleared();
+        refreshHandler.removeCallbacks(refreshRunnable);
         DataRefreshBus.signal().removeObserver(refreshObserver);
     }
 

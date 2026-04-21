@@ -19,7 +19,9 @@
     <color name="on_surface_variant">#B7C5BE</color>
 
     <color name="disabled_color">#1B2721</color>
-    <color name="selected_category_background">#1B2721</color>
-    <color name="selected_category_text">#90B09C</color>
+    <color name="selected_category_background">#2A3A32</color>
+    <color name="selected_category_text">#6D947C</color>
+
+    <color name="light_grey_green">#151E19</color>
 </resources>
 

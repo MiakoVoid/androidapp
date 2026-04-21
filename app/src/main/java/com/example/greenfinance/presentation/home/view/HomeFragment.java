@@ -22,6 +22,7 @@ import com.example.greenfinance.common.util.SecurePreferences;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
 import com.example.greenfinance.databinding.FragmentHomeBinding;
+import com.example.greenfinance.presentation.MainActivity;
 import com.example.greenfinance.presentation.auth.view.LoginActivity;
 import com.example.greenfinance.presentation.bill.view.BillDetailActivity;
 import com.example.greenfinance.presentation.common.analytics.AnalyticsTracker;
@@ -116,6 +117,14 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         startActivity(intent);
         requireActivity().finish();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (viewModel != null) {
+            viewModel.refresh();
+        }
     }
 
     private void initViews() {
@@ -238,13 +247,9 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
     }
 
     private void showHelpDialog() {
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("使用帮助")
-                .setMessage("1. 账单列表：点击查看详情，长按进入批量删除模式。\n" +
-                           "2. 搜索功能：点击搜索图标可按商户、金额或备注查找账单。\n" +
-                           "3. 记账：点击底部中央按钮或通过手势快捷记账。")
-                .setPositiveButton("知道了", null)
-                .show();
+        if (requireActivity() instanceof MainActivity) {
+            ((MainActivity) requireActivity()).showHelpInterface();
+        }
     }
 
     @Override
@@ -291,58 +296,12 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
      * 观察头部数据变化
      */
     private void observeHeaderData() {
-        // 观察今日支出
-        if (viewModel.getTodayExpense() != null) {
-            viewModel.getTodayExpense().observe(getViewLifecycleOwner(), todayExpense -> {
-                if (todayExpense != null) {
-                    updateHeaderData();
-                }
-            });
-        }
-        
-        // 观察本月支出
-        if (viewModel.getMonthExpense() != null) {
-            viewModel.getMonthExpense().observe(getViewLifecycleOwner(), monthExpense -> {
-                if (monthExpense != null) {
-                    updateHeaderData();
-                }
-            });
-        }
-        
-        // 观察本月收入
-        if (viewModel.getMonthIncome() != null) {
-            viewModel.getMonthIncome().observe(getViewLifecycleOwner(), monthIncome -> {
-                if (monthIncome != null) {
-                    updateHeaderData();
-                }
-            });
-        }
-        
-        // 观察预算进度
-        if (viewModel.getBudgetProgress() != null) {
-            viewModel.getBudgetProgress().observe(getViewLifecycleOwner(), budgetProgress -> {
-                if (budgetProgress != null) {
-                    updateHeaderData();
-                }
-            });
-        }
-        
-        // 观察预算使用情况
-        if (viewModel.getBudgetUsageText() != null) {
-            viewModel.getBudgetUsageText().observe(getViewLifecycleOwner(), budgetUsageText -> {
-                if (budgetUsageText != null) {
-                    updateHeaderData();
-                }
-            });
-        }
-        
-        // 观察是否有预算
-        if (viewModel.getHasBudget() != null) {
-            viewModel.getHasBudget().observe(getViewLifecycleOwner(), hasBudget -> {
-                // 可以根据是否有预算进行额外的UI处理
-                updateHeaderData();
-            });
-        }
+        // 观察合并后的头部数据，避免多次刷新
+        viewModel.headerData.observe(getViewLifecycleOwner(), headerData -> {
+            if (headerData != null && homeAdapter != null) {
+                homeAdapter.setHeaderData(headerData);
+            }
+        });
     }
     
     /**
@@ -358,42 +317,6 @@ public class HomeFragment extends Fragment implements HomeAdapter.OnHeaderButton
         }
     }
     
-    /**
-     * 更新头部数据
-     */
-    private void updateHeaderData() {
-        String todayExpense = viewModel.getTodayExpense() != null && viewModel.getTodayExpense().getValue() != null ? 
-                viewModel.getTodayExpense().getValue() : "¥0.00";
-        String monthExpense = viewModel.getMonthExpense() != null && viewModel.getMonthExpense().getValue() != null ? 
-                viewModel.getMonthExpense().getValue() : "¥0.00";
-        String monthIncome = viewModel.getMonthIncome() != null && viewModel.getMonthIncome().getValue() != null ? 
-                viewModel.getMonthIncome().getValue() : "¥0.00";
-        int budgetProgressValue = viewModel.getBudgetProgress() != null && viewModel.getBudgetProgress().getValue() != null ? 
-                viewModel.getBudgetProgress().getValue() : 0;
-        int budgetProgressColorValue = viewModel.getBudgetProgressColor() != null && viewModel.getBudgetProgressColor().getValue() != null ? 
-                viewModel.getBudgetProgressColor().getValue() : com.example.greenfinance.R.color.budget_sufficient;
-        
-        // 根据是否有预算显示不同的文本
-        Boolean hasBudget = viewModel.getHasBudget() != null ? viewModel.getHasBudget().getValue() : null;
-        String budgetUsageText;
-        if (hasBudget != null && !hasBudget) {
-            budgetUsageText = "请先设置预算";
-        } else {
-            budgetUsageText = viewModel.getBudgetUsageText() != null && viewModel.getBudgetUsageText().getValue() != null ? 
-                    viewModel.getBudgetUsageText().getValue() : "¥0.00/¥0.00";
-        }
-        
-        HomeAdapter.HeaderData headerData = new HomeAdapter.HeaderData(
-                todayExpense, 
-                monthExpense, 
-                monthIncome, 
-                budgetProgressValue, 
-                budgetProgressColorValue,
-                budgetUsageText
-        );
-        homeAdapter.setHeaderData(headerData);
-    }
-
     /**
      * 加载真实账单数据
      */

@@ -29,7 +29,9 @@ import com.example.greenfinance.R;
 import com.example.greenfinance.common.util.ImagePreprocessor;
 import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.data.remote.api.ApiClient;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
 import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.remote.response.OcrResponseVo;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
 import com.example.greenfinance.data.repository.repositoryImpl.SystemConfigRepositoryImpl;
 import com.example.greenfinance.presentation.bill.view.OcrResultConfirmActivity;
@@ -204,26 +206,29 @@ public class ScreenshotObserverService extends Service {
                 if (lines.isEmpty()) return;
 
                 observeOnce(aiRepository.parseOcrLines(lines), response -> {
-                    if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
-                        Bill bill = response.getData().get(0);
+                    if (response != null && response.isSuccess() && response.getData() != null) {
+                        OcrResponseVo ocrData = response.getData();
+                        List<Bill> bills = ocrData.getBills();
                         
-                        // 检查系统配置是否自动创建分类
-                        SystemConfigRepositoryImpl configRepo = SystemConfigRepositoryImpl.getInstance();
-                        observeOnce(configRepo.getConfigValue("autoCreateCategory"), configResp -> {
-                            boolean autoCreate = false;
-                            if (configResp != null && configResp.isSuccess() && configResp.getData() != null) {
-                                autoCreate = "1".equals(configResp.getData().trim());
-                            }
-                            
-                            if (autoCreate) {
-                                // 如果 check 为 1，理论上不弹出确认框，后端已处理
-                                // 这里可以通过通知告知用户已自动创建
-                                Log.d(TAG, "Auto-create enabled, bill processed background");
-                                notifyUser(bill); 
-                            } else {
-                                notifyUser(bill);
-                            }
-                        });
+                        if (bills != null && !bills.isEmpty()) {
+                            // 检查系统配置是否自动创建分类
+                            SystemConfigRepositoryImpl configRepo = SystemConfigRepositoryImpl.getInstance();
+                            observeOnce(configRepo.getConfigValue("autoCreateCategory"), configResp -> {
+                                boolean autoCreate = false;
+                                if (configResp != null && configResp.isSuccess() && configResp.getData() != null) {
+                                    autoCreate = "1".equals(configResp.getData().trim());
+                                }
+                                
+                                if (autoCreate) {
+                                    // 如果 check 为 1，则自动提交
+                                    for (Bill bill : bills) {
+                                        submitBill(bill);
+                                    }
+                                } else {
+                                    notifyUser(bills);
+                                }
+                            });
+                        }
                     } else {
                         Log.e(TAG, "AI Parsing failed or returned empty data");
                         new Handler(Looper.getMainLooper()).post(() -> 
@@ -241,6 +246,17 @@ public class ScreenshotObserverService extends Service {
         } catch (Exception e) {
             Log.e(TAG, "Error processing screenshot", e);
         }
+    }
+
+    private void submitBill(Bill bill) {
+        // 简单规范化
+        if (bill.getBillTime() == null) bill.setBillTime(new java.util.Date());
+        
+        observeOnce(com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl.getInstance(this).saveBill(bill), resp -> {
+            if (resp != null && resp.isSuccess()) {
+                com.example.greenfinance.common.event.DataRefreshBus.notifyChanged();
+            }
+        });
     }
 
     private <T> void observeOnce(LiveData<T> liveData, Observer<T> observer) {
@@ -284,14 +300,14 @@ public class ScreenshotObserverService extends Service {
         return out;
     }
 
-    private void notifyUser(Bill bill) {
+    private void notifyUser(List<Bill> bills) {
         // 直接跳转到确认页面
         Intent intent = new Intent(this, OcrResultConfirmActivity.class);
-        intent.putExtra(OcrResultConfirmActivity.EXTRA_BILL_JSON, ApiClient.getGson().toJson(bill));
+        intent.putExtra(OcrResultConfirmActivity.EXTRA_BILL_JSON, ApiClient.getGson().toJson(bills));
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         startActivity(intent);
         
-        Toast.makeText(this, "检测到新截图，已自动识别账单", Toast.LENGTH_LONG).show();
+        Toast.makeText(this, "检测到新截图，已自动识别 " + bills.size() + " 笔账单", Toast.LENGTH_LONG).show();
     }
 
     @Override

@@ -1,15 +1,17 @@
 package com.example.greenfinance.presentation.bill.view;
 
-import android.app.Dialog;
+import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
-import android.widget.ImageView;
+import android.widget.DatePicker;
 import android.widget.TextView;
-
-import android.content.Intent;
+import android.widget.TimePicker;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -17,27 +19,30 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 
 import com.example.greenfinance.R;
-import com.example.greenfinance.data.model.Bill;
 import com.example.greenfinance.common.event.DataRefreshBus;
-import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
-import com.example.greenfinance.data.repository.repositoryImpl.SystemConfigRepositoryImpl;
+import com.example.greenfinance.data.model.Bill;
+import com.example.greenfinance.data.model.BillType;
+import com.example.greenfinance.data.model.ExpectedExpense;
 import com.example.greenfinance.data.remote.api.ApiClient;
-import com.example.greenfinance.data.remote.response.BaseResponse;
+import com.example.greenfinance.data.remote.response.AnalyzedTransactionVo;
 import com.example.greenfinance.data.repository.repositoryImpl.AiRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.BillRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.ExpectedExpenseRepositoryImpl;
+import com.example.greenfinance.data.repository.repositoryImpl.SystemConfigRepositoryImpl;
 import com.google.android.material.card.MaterialCardView;
-import com.google.android.material.datepicker.MaterialDatePicker;
+import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
-import com.google.gson.Gson;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
-import java.util.TimeZone;
 
 public class TextBillingDialogFragment extends DialogFragment {
 
-    private long selectedDateUtcMillis = MaterialDatePicker.todayInUtcMilliseconds();
+    private final Calendar calendar = Calendar.getInstance();
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
@@ -79,8 +84,8 @@ public class TextBillingDialogFragment extends DialogFragment {
             
             // 设置对话框宽度为屏幕的90%，但不超过500dp
             int maxWidth = (int) (width * 0.9);
-            if (maxWidth > dpToPx(500)) {
-                maxWidth = dpToPx(500);
+            if (maxWidth > dpToPx()) {
+                maxWidth = dpToPx();
             }
             params.width = maxWidth;
             params.height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
@@ -89,8 +94,8 @@ public class TextBillingDialogFragment extends DialogFragment {
         }
     }
     
-    private int dpToPx(int dp) {
-        return (int) (dp * getResources().getDisplayMetrics().density);
+    private int dpToPx() {
+        return (int) (500 * getResources().getDisplayMetrics().density);
     }
 
     private void initViews(View view) {
@@ -121,28 +126,94 @@ public class TextBillingDialogFragment extends DialogFragment {
                 btnConfirm.setEnabled(false);
                 btnConfirm.setText("处理中...");
                 
-                String billTime = toBillDateString(selectedDateUtcMillis);
-                // 默认不是预计支出，可以根据 UI 增加开关支持
-                aiRepository.parseText(inputText, billTime, false).observe(getViewLifecycleOwner(), response -> {
+                String billTime = toBillDateString(calendar.getTimeInMillis());
+                // 使用新的 parseText 接口
+                aiRepository.parseText(inputText, billTime).observe(getViewLifecycleOwner(), response -> {
                     btnConfirm.setEnabled(true);
                     btnConfirm.setText("开始解析");
                     
                     if (response != null && response.isSuccess() && response.getData() != null && !response.getData().isEmpty()) {
-                        List<Bill> parsedBills = response.getData();
-                        
-                        // 使用 SystemConfigRepositoryImpl 获取 "check" 配置（已包含本地缓存逻辑）
+                        // 支持解析出多笔账单，循环处理
+                        List<Bill> normalBills = new ArrayList<>();
+                        List<ExpectedExpense> expectedExpenses = new ArrayList<>();
+
+                        for (AnalyzedTransactionVo result : response.getData()) {
+                            if (Boolean.TRUE.equals(result.getIsExpected())) {
+                                // 处理预计支出项
+                                ExpectedExpense expense = new ExpectedExpense();
+                                expense.setAmount(result.getAmount());
+                                expense.setMerchant(result.getMerchant());
+                                expense.setRemark(result.getRemark());
+                                expense.setCategoryName(result.getCategoryName());
+                                expense.setCategoryId(result.getCategoryId() != null ? result.getCategoryId() : 0);
+                                expense.setSubCategoryId(result.getSubCategoryId());
+                                expense.setDueDate(calendar.getTime());
+                                expense.setType(result.getType() != null ? result.getType() : 1);
+                                expense.setCreateTime(new Date());
+                                expense.setUpdateTime(new Date());
+                                expectedExpenses.add(expense);
+                            } else {
+                                // 处理普通账单
+                                Bill bill = new Bill();
+                                bill.setAmount(result.getAmount());
+                                bill.setMerchant(result.getMerchant());
+                                bill.setRemark(result.getRemark());
+                                bill.setCategoryName(result.getCategoryName());
+                                bill.setCategoryId(result.getCategoryId());
+                                bill.setSubCategoryId(result.getSubCategoryId());
+                                bill.setType(BillType.fromInt(result.getType()));
+                                bill.setBillTime(calendar.getTime());
+                                bill.setCreateTime(new Date());
+                                bill.setUpdateTime(new Date());
+                                normalBills.add(bill);
+                            }
+                        }
+
+                        // 获取配置值并统一处理
                         SystemConfigRepositoryImpl.getInstance().getConfigValue("check").observe(getViewLifecycleOwner(), configResp -> {
                             String checkValue = "1"; // 默认开启校验
                             if (configResp != null && configResp.isSuccess() && configResp.getData() != null) {
                                 checkValue = configResp.getData().trim();
                             }
-                            
-                            if ("1".equals(checkValue)) {
-                                // 如果为1，跳转到确认界面（支持多账单）
-                                navigateToConfirm(parsedBills);
-                            } else {
-                                // 如果不为1，直接批量保存并结束
-                                saveBillsDirectly(parsedBills);
+
+                            boolean isCheckEnabled = "1".equals(checkValue);
+
+                            // 处理预计支出
+                            if (!expectedExpenses.isEmpty()) {
+                                if (isCheckEnabled) {
+                                    navigateToExpectedExpenseConfirm(expectedExpenses);
+                                } else {
+                                    saveExpectedExpenses(expectedExpenses);
+                                }
+                            }
+
+                            // 处理普通账单
+                            if (!normalBills.isEmpty()) {
+                                // 检查是否所有账单都有分类ID
+                                boolean allHaveCategory = true;
+                                for (Bill b : normalBills) {
+                                    if (b.getCategoryId() == null) {
+                                        allHaveCategory = false;
+                                        break;
+                                    }
+                                }
+
+                                if (isCheckEnabled || !allHaveCategory) {
+                                    // 如果开启了校验，或者有账单缺少分类ID，跳转到确认界面
+                                    if (!allHaveCategory && !isCheckEnabled) {
+                                        Toast.makeText(requireContext(), "部分账单分类识别不明确，请核对", Toast.LENGTH_SHORT).show();
+                                    }
+                                    navigateToConfirm(normalBills);
+                                } else {
+                                    // 如果不为1且所有账单都有分类ID，直接保存并结束
+                                    saveBillsDirectly(normalBills);
+                                }
+                            }
+
+                            // 无论如何，处理完后关闭当前弹窗（如果是跳转到确认界面，弹窗也该消失了）
+                            if (!expectedExpenses.isEmpty() || !normalBills.isEmpty()) {
+                                hideKeyboard();
+                                dismiss();
                             }
                         });
                     } else {
@@ -154,81 +225,152 @@ public class TextBillingDialogFragment extends DialogFragment {
             }
         });
 
-        btnCancel.setOnClickListener(v -> dismiss());
+        btnCancel.setOnClickListener(v -> {
+            hideKeyboard();
+            dismiss();
+        });
 
         if (cardDatePicker != null) {
-            cardDatePicker.setOnClickListener(v -> {
-                MaterialDatePicker<Long> datePicker = MaterialDatePicker.Builder.datePicker()
-                        .setTitleText("选择记账日期")
-                        .setSelection(selectedDateUtcMillis)
-                        .build();
-
-                datePicker.addOnPositiveButtonClickListener(selection -> {
-                    selectedDateUtcMillis = selection;
-                    updateSelectedDateText(tvSelectedDate);
-                });
-
-                datePicker.show(getChildFragmentManager(), "DATE_PICKER");
-            });
+            cardDatePicker.setOnClickListener(v -> showDateTimePicker(tvSelectedDate));
         }
+    }
+
+    private void showDateTimePicker(@Nullable TextView tvSelectedDate) {
+        View view = getLayoutInflater().inflate(R.layout.dialog_datetime_picker, null);
+        AlertDialog dialog = new AlertDialog.Builder(requireContext(), R.style.GreenFinanceDialog)
+                .setView(view)
+                .create();
+
+        TabLayout tabLayout = view.findViewById(R.id.tab_layout);
+        DatePicker datePicker = view.findViewById(R.id.date_picker);
+        TimePicker timePicker = view.findViewById(R.id.time_picker);
+        Button btnCancel = view.findViewById(R.id.btn_cancel);
+        Button btnConfirm = view.findViewById(R.id.btn_confirm);
+
+        // 初始化选择器
+        datePicker.init(calendar.get(Calendar.YEAR), calendar.get(Calendar.MONTH), calendar.get(Calendar.DAY_OF_MONTH), null);
+        timePicker.setIs24HourView(true);
+        timePicker.setHour(calendar.get(Calendar.HOUR_OF_DAY));
+        timePicker.setMinute(calendar.get(Calendar.MINUTE));
+
+        // 标签切换逻辑
+        tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                if (tab.getPosition() == 0) {
+                    datePicker.setVisibility(View.VISIBLE);
+                    timePicker.setVisibility(View.GONE);
+                } else {
+                    datePicker.setVisibility(View.GONE);
+                    timePicker.setVisibility(View.VISIBLE);
+                }
+            }
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {}
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {}
+        });
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        btnConfirm.setOnClickListener(v -> {
+            calendar.set(Calendar.YEAR, datePicker.getYear());
+            calendar.set(Calendar.MONTH, datePicker.getMonth());
+            calendar.set(Calendar.DAY_OF_MONTH, datePicker.getDayOfMonth());
+            calendar.set(Calendar.HOUR_OF_DAY, timePicker.getHour());
+            calendar.set(Calendar.MINUTE, timePicker.getMinute());
+            calendar.set(Calendar.SECOND, 0);
+            updateSelectedDateText(tvSelectedDate);
+            dialog.dismiss();
+        });
+
+        dialog.show();
     }
 
     private void navigateToConfirm(List<Bill> bills) {
         if (bills == null || bills.isEmpty()) return;
+        hideKeyboard();
         Intent intent = new Intent(requireContext(), OcrResultConfirmActivity.class);
         intent.putExtra(OcrResultConfirmActivity.EXTRA_BILL_JSON, ApiClient.getGson().toJson(bills));
         startActivity(intent);
-        dismiss();
+    }
+
+    private void navigateToExpectedExpenseConfirm(List<ExpectedExpense> expenses) {
+        if (expenses == null || expenses.isEmpty()) return;
+        hideKeyboard();
+        Intent intent = new Intent(requireContext(), ExpectedExpenseConfirmActivity.class);
+        intent.putExtra(ExpectedExpenseConfirmActivity.EXTRA_EXPECTED_EXPENSE_JSON, ApiClient.getGson().toJson(expenses));
+        startActivity(intent);
     }
 
     private void saveBillsDirectly(List<Bill> bills) {
         if (bills == null || bills.isEmpty()) return;
         
         BillRepositoryImpl repository = BillRepositoryImpl.getInstance(requireContext());
-        // 简单处理：循环保存或使用批量保存接口
+        int total = bills.size();
+        final int[] successCount = {0};
+        
         for (Bill bill : bills) {
             repository.saveBill(bill).observe(getViewLifecycleOwner(), response -> {
                 if (response != null && response.isSuccess()) {
+                    successCount[0]++;
+                    if (successCount[0] == total) {
+                        Toast.makeText(requireContext(), "批量保存成功", Toast.LENGTH_SHORT).show();
+                        DataRefreshBus.notifyChanged();
+                        hideKeyboard();
+                        dismiss();
+                    }
+                }
+            });
+        }
+    }
+
+    private void hideKeyboard() {
+        View view = getView();
+        if (view != null) {
+            InputMethodManager imm = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) {
+                imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+            }
+        }
+    }
+
+    private void saveExpectedExpenses(List<ExpectedExpense> expenses) {
+        ExpectedExpenseRepositoryImpl repository = ExpectedExpenseRepositoryImpl.getInstance(requireContext());
+        for (ExpectedExpense expense : expenses) {
+            repository.createExpectedExpense(expense).observe(getViewLifecycleOwner(), response -> {
+                if (response != null && response.isSuccess()) {
+                    // 发送刷新通知，让报表或列表页面感知到预计支出的增加
                     DataRefreshBus.notifyChanged();
                 }
             });
         }
-        Toast.makeText(requireContext(), "已成功记录 " + bills.size() + " 笔账单", Toast.LENGTH_SHORT).show();
-        dismiss();
-    }
-
-    private void showDatePicker(@Nullable TextView tvSelectedDate) {
-        MaterialDatePicker<Long> picker = MaterialDatePicker.Builder.datePicker()
-                .setTitleText("选择记账日期")
-                .setSelection(selectedDateUtcMillis)
-                .build();
-
-        picker.addOnPositiveButtonClickListener(selection -> {
-            if (selection == null) {
-                return;
-            }
-            selectedDateUtcMillis = selection;
-            updateSelectedDateText(tvSelectedDate);
-        });
-
-        picker.show(getParentFragmentManager(), "text_billing_date_picker");
+        Toast.makeText(requireContext(), "已成功创建 " + expenses.size() + " 条预计支出", Toast.LENGTH_SHORT).show();
     }
 
     private void updateSelectedDateText(@Nullable TextView tvSelectedDate) {
         if (tvSelectedDate == null) {
             return;
         }
-        String selected = toBillDateString(selectedDateUtcMillis);
-        String today = toBillDateString(MaterialDatePicker.todayInUtcMilliseconds());
-        tvSelectedDate.setText(selected != null && selected.equals(today) ? "今天" : selected);
+        String selected = toBillDateString(calendar.getTimeInMillis());
+        
+        Calendar today = Calendar.getInstance();
+        boolean isToday = calendar.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
+                calendar.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR);
+        
+        if (isToday) {
+            SimpleDateFormat timeSdf = new SimpleDateFormat("HH:mm", Locale.CHINA);
+            tvSelectedDate.setText("今天 " + timeSdf.format(calendar.getTime()));
+        } else {
+            tvSelectedDate.setText(selected);
+        }
     }
 
     @Nullable
-    private String toBillDateString(long utcMillis) {
+    private String toBillDateString(long millis) {
         try {
-            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.CHINA);
-            sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
-            return sdf.format(new Date(utcMillis));
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.CHINA);
+            return sdf.format(new Date(millis));
         } catch (Exception e) {
             return null;
         }

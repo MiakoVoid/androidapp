@@ -111,6 +111,8 @@ public class CategoryManagementActivity extends AppCompatActivity implements Cat
         viewModel.getIconLibrary().observe(this, response -> {
             if (response != null && response.isSuccess() && response.getData() != null) {
                 iconLibrary = response.getData();
+                // 预加载图标资源 ID 到缓存，提升选择器打开速度
+                IconUtils.preloadResources(this, iconLibrary);
             } else {
                 // 如果获取失败，使用默认图标
                 iconLibrary = java.util.Arrays.asList("ic_category_food", "ic_category_transport", "ic_category_shopping", 

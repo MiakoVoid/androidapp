@@ -8,6 +8,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.example.greenfinance.common.util.IconUtils;
+import com.example.greenfinance.data.model.BillType;
 import com.example.greenfinance.data.model.Category;
 import com.example.greenfinance.databinding.ActivityExpectedExpenseAddBinding;
 import com.example.greenfinance.presentation.bill.view.CategoryPickerBottomSheet;
@@ -45,7 +46,7 @@ public class ExpectedExpenseAddActivity extends AppCompatActivity implements Cat
             Category selectedCat = viewModel.getSelectedCategory().getValue();
             Category.SubCategory selectedSub = viewModel.getSelectedSubCategory().getValue();
             CategoryPickerBottomSheet sheet = CategoryPickerBottomSheet.newInstance(
-                    1, 
+                    BillType.EXPENSE, 
                     selectedCat != null ? selectedCat.getId() : null, 
                     selectedSub != null ? selectedSub.getId() : null
             );

@@ -13,9 +13,14 @@ import android.graphics.Paint;
  */
 public class ImagePreprocessor {
     
+    // 动态缩放配置
+    private static final int MIN_TARGET_WIDTH = 800;   // 最小目标宽度
+    private static final int MAX_TARGET_WIDTH = 1600;  // 最大目标宽度
+    private static final int OPTIMAL_WIDTH = 1200;     // ML Kit 最佳实践建议
+    
     /**
      * 为 OCR 识别预处理图片
-     * - 适度缩放以平衡识别率和性能
+     * - 智能缩放以平衡识别率和性能
      * - 转换为灰度图
      * - 增强对比度（锐化处理）
      * - 二值化处理 (提高文字边界清晰度)
@@ -28,8 +33,8 @@ public class ImagePreprocessor {
             return null;
         }
         
-        // 1. 适度缩放：如果图片太大，OCR 可能会变慢；如果太小，识别率下降
-        // ML Kit 建议宽度在 1000px 左右
+        // 1. 智能缩放：根据原始尺寸动态计算目标宽度
+        // 确保在保持清晰度的同时不影响性能
         Bitmap scaledBitmap = scaleBitmap(source);
         
         // 2. 灰度化和对比度增强 (使用原生 Canvas 操作，效率更高且效果更稳)
@@ -65,18 +70,29 @@ public class ImagePreprocessor {
         return result;
     }
 
+    /**
+     * 智能缩放策略：
+     * - 原始宽度 < 800px：不缩放（保持清晰度）
+     * - 800px <= 原始宽度 <= 1600px：不缩放（已经是最优范围）
+     * - 原始宽度 > 1600px：缩放到 1200px（避免过度处理）
+     */
     private static Bitmap scaleBitmap(Bitmap source) {
         int width = source.getWidth();
         int height = source.getHeight();
-        int targetWidth = 1000; // ML Kit 最佳实践建议
         
-        if (width <= targetWidth) {
+        // 小于最小目标宽度时不缩放，确保小屏幕设备清晰度
+        if (width < MIN_TARGET_WIDTH) {
             return source;
         }
         
-        float scale = (float) targetWidth / width;
-        int targetHeight = (int) (height * scale);
+        // 大于最大目标宽度时，按比例缩放到最优宽度
+        if (width > MAX_TARGET_WIDTH) {
+            float scale = (float) OPTIMAL_WIDTH / width;
+            int targetHeight = (int) (height * scale);
+            return Bitmap.createScaledBitmap(source, OPTIMAL_WIDTH, targetHeight, true);
+        }
         
-        return Bitmap.createScaledBitmap(source, targetWidth, targetHeight, true);
+        // 在最优范围内，不缩放
+        return source;
     }
 }

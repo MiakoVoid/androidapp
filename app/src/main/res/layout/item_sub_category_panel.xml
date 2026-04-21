@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.google.android.flexbox.FlexboxLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/sub_category_container_panel"
+    android:id="@+id/rv_sub_categories"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="#F5F5F5"
+    android:background="@color/surface_variant"
     android:padding="8dp"
-    app:flexDirection="row"
-    app:flexWrap="wrap"
-    app:justifyContent="flex_start" />
+    android:clipToPadding="false"
+    android:overScrollMode="never" />

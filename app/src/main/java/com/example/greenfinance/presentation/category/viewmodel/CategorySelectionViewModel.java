@@ -4,12 +4,13 @@ import android.app.Application;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MediatorLiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.example.greenfinance.data.model.Category;
 import com.example.greenfinance.data.remote.response.BaseResponse;
-import com.example.greenfinance.data.repository.repositoryImpl.CategoryRepositoryImpl;
 import com.example.greenfinance.data.repository.CategoryRepository;
+import com.example.greenfinance.data.repository.repositoryImpl.CategoryRepositoryImpl;
 import com.example.greenfinance.presentation.common.BaseViewModel;
 
 import java.util.ArrayList;
@@ -23,7 +24,8 @@ public class CategorySelectionViewModel extends BaseViewModel {
 
     private final CategoryRepository categoryRepository;
     private final MutableLiveData<Integer> currentType = new MutableLiveData<>(1);
-    private final MutableLiveData<List<Category>> mainCategories = new MutableLiveData<>(new ArrayList<>());
+    private final MediatorLiveData<List<Category>> mainCategories = new MediatorLiveData<>();
+    private androidx.lifecycle.LiveData<BaseResponse<List<Category>>> currentSource;
     private final MutableLiveData<List<Category.SubCategory>> subCategories = new MutableLiveData<>(new ArrayList<>());
 
     public CategorySelectionViewModel(@NonNull Application application) {
@@ -41,15 +43,23 @@ public class CategorySelectionViewModel extends BaseViewModel {
         }
         _loading.setValue(true);
         _error.setValue(null);
-        observeOnce(categoryRepository.getCategories(type), response -> {
+        
+        // 移除旧的数据源，避免多次回调
+        if (currentSource != null) {
+            mainCategories.removeSource(currentSource);
+        }
+        
+        // 使用 MediatorLiveData 监听 Repository 返回的 LiveData，它可能返回多次（先缓存后网络）
+        currentSource = categoryRepository.getCategories(type);
+        mainCategories.addSource(currentSource, response -> {
             _loading.setValue(false);
             if (response != null && response.isSuccess() && response.getData() != null) {
                 mainCategories.setValue(response.getData());
                 _error.setValue(null);
-                return;
+            } else if (mainCategories.getValue() == null || mainCategories.getValue().isEmpty()) {
+                mainCategories.setValue(new ArrayList<>());
+                _error.setValue("获取分类失败，请检查网络");
             }
-            mainCategories.setValue(new ArrayList<>());
-            _error.setValue("获取分类失败，请检查网络");
         });
     }
 
